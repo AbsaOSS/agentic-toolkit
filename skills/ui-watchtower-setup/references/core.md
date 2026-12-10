@@ -79,8 +79,12 @@ something that exists in every build, and check the built app, not only the test
 
 - `version`: the app's own `package.json` version, as above. Vite and esbuild bundle only the named
   field; with webpack, import the default (`import pkg from '../../package.json'`, then
-  `pkg.version`); TypeScript needs `resolveJsonModule`. No `version` in `package.json`, or a
-  monorepo where it isn't the release's: a constant kept in step by hand, with a comment saying so.
+  `pkg.version`); TypeScript needs `resolveJsonModule`. If this is absent, a placeholder or not
+  the released artifact's version, reuse the build's authoritative metadata (e.g. Maven version
+  or Git revision), injected as a build define or HTML metadata and read synchronously. Don't
+  maintain a release constant by hand or fetch a backend version at startup for telemetry.
+  Missing local metadata may use an explicit `unknown` with a diagnostic; validate supplied
+  metadata and check the packaged output (SKILL.md Step 3).
 - `environment`: the build's own name. Vite's `import.meta.env.MODE` is `production` for every
   deployed build; if the app tells `qa` from `prod` some other way (a config file, a hostname map),
   use that. Don't read `import.meta.env.VITE_…` variables the app never defines: Vite leaves them

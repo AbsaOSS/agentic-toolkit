@@ -94,8 +94,11 @@ Read before writing anything — extend the app, don't restructure it.
    checks the adapter's peer range). In a monorepo, set up the app the user named.
 2. **Package manager** — from the lockfile (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`) or
    a `packageManager` field. Use it for every install and script run; never default to npm.
-3. **Entry and config** — where the app starts, and where its build-time configuration lives
-   (environment files, `import.meta.env`): the identity comes from there.
+3. **Entry and config** — where the app starts, and how build-time and runtime configuration
+   reach it. Trace deployment values, generated assets, proxies and startup loading, including
+   any supplied reference implementation. Verify injection in code, not just documentation:
+   don't assume the shell supplies a fragment's flag. Preserve the approved rollout policy;
+   ask when it cannot be established rather than inventing environment values.
 4. **Server rendering** — Angular SSR, or any framework that renders pages on the server. It
    affects only code *you* write (Step 3); the library touches no browser global on the server.
 5. **Test runner** — Vitest, Jest or Karma, and which specs will reach telemetry through what they
@@ -176,6 +179,16 @@ in the path reference's Step 3.
 `references/micro-frontends.md`). Reuse the app's configuration where it exists; if you derive a
 value from browser globals (e.g. hostname), guard it — this also runs during server rendering.
 
+- **Version is build metadata, not a startup dependency.** Prefer an existing artifact version
+  (package version, Maven version, Git revision, build define or embedded HTML metadata). If the
+  package version is a placeholder or not the released artifact's, use the actual build's source.
+  Never add or await an HTTP request solely to obtain telemetry identity, even with a timeout.
+  If local metadata is unavailable, report an explicit `unknown` with a diagnostic; validate
+  injected metadata and verify the packaged output rather than hard-coding a release version.
+- **Runtime config ordering.** When identity or enablement comes from asynchronously loaded app
+  config, reuse its existing loader and loaded result; ensure the values exist before telemetry
+  is constructed. Merely registering an async initializer does not guarantee other initializers
+  wait for it. Avoid a duplicate config fetch or a telemetry-only network prerequisite.
 - Start with **no** configuration overrides (Angular features `withScenarios`, `withBIEvents`,
   `withLogging`, `withRedaction`; the core's `scenarios`, `bi`, `logging`, `redaction`). Add one
   only for a stated reason, and record the reason in a comment.
@@ -185,8 +198,10 @@ value from browser globals (e.g. hostname), guard it — this also runs during s
   no page listeners; app code keeps working unchanged. Never do this by omitting or wrapping the
   wiring per environment or by swapping in the no-op sink — wiring errors would then only show up
   in some environments, and the no-op sink still times, redacts and listens. Tests keep telemetry
-  on and never turn it off — not even in an extra off-path test; the switch is the library's, and
-  it's tested there. In a shell with fragments, see `references/micro-frontends.md`.
+  on by default: don't retest the library's disabled internals. Do test app-owned flag wiring,
+  config ordering, absence of startup network dependencies and readiness independence with the
+  flag on, off and absent where relevant. In a shell with fragments, see
+  `references/micro-frontends.md`.
 - **Credentials**: copy `assets/rum-credentials.provider.ts`, point it at the broker endpoint and
   adapt the response check. It returns `null` (RUM off) for a disabled, incomplete or expired
   answer and throws when the request fails, so the library retries — at startup and on refresh —
@@ -267,6 +282,9 @@ nobody answered). The code for each option is in the path reference's Step 6.
 
 In a fragment, confirm through the shell with option 2 or 3 — its events show up with its own
 `application` prefix. Navigations that change the page URL are the shell's.
+Use the actual host and current fragment build where available, and inspect receiver traffic,
+not only sender debug output. A test host proves only that harness's contract, not integration
+with the deployment's shell.
 
 ### Step 7 · Tests
 
@@ -286,12 +304,19 @@ In a fragment, confirm through the shell with option 2 or 3 — its events show 
   test fails, restore it.
 - jsdom has no `BroadcastChannel`: the broadcast sink and host degrade to no-ops in tests. Expected —
   don't polyfill it.
+- Test new app-owned startup/configuration logic: correct artifact version, missing/invalid
+  metadata, config loaded before telemetry construction, and no telemetry-identity request
+  blocking bootstrap. For a required shell readiness contract, cover forwarding enabled and
+  disabled, the app's ready/failure triggers, attempt correlation and cleanup.
 
 ### Step 8 · Validate
 
 Run, through the detected package manager, until all are green:
 
 1. **Build** the app (including the server build when SSR is on).
+   When identity is injected by an outer build (e.g. Maven or CI), also run that packaging path
+   where feasible and inspect the resulting metadata. Setting the variable manually validates
+   the consumer, not the build system's handoff.
 2. **Unit tests.**
 3. **Type-check** with the app's own script if it has one (e.g. `tsc -b`), else `tsc --noEmit -p`
    on the app's and the specs' tsconfig (Angular: `angular.md`, Step 8) — passing tests prove
@@ -316,6 +341,10 @@ Run, through the detected package manager, until all are green:
 Don't finish until build, tests and type-check are green. The templates use current router and
 framework APIs; if the app's version has changed one, adapt the template to the app's version —
 never silence the error.
+If a prerequisite is unavailable or baseline checks already fail, state the exact blocker or
+failure instead of claiming full validation or suppressing a check. Distinguish mocked auth,
+APIs and injected flags from actual deployment configuration, host receipt from backend
+ingestion, and source inspection from executed tests.
 
 ### Step 9 · Hand over
 

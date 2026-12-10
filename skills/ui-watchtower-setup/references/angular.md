@@ -23,6 +23,10 @@ the test harness are in `ngx-ui-watchtower-api.md`; behaviour is in `ui-watchtow
 6. **Module Federation** — a remote loaded through `loadChildren` / `loadComponent` runs in the
    host's injector: give it no providers of its own.
 7. **Router** — `provideRouter` / `RouterModule.forRoot`; note any `matcher` routes.
+8. **Runtime config** — if an initializer loads the flag or identity, trace when it resolves
+   relative to telemetry construction. Reuse its loader/result; registering multiple
+   initializers does not make them sequential. Read the UI artifact's version from existing
+   build metadata, not a new pre-bootstrap backend request (SKILL.md Step 3).
 
 ## Step 2 · Install
 

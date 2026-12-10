@@ -180,7 +180,7 @@ import { shellChannelName } from './telemetry-channel';
 
 // `environment` and `version` come from the same sources as in core.md, "Identity values".
 const identity = { application: 'cart', environment, version, eventNamespace: 'com.uwt' };
-const enabled = true; // the same switch as the shell's
+const enabled = true; // this fragment's configured switch; coordinate rollout with the shell
 
 /** One connection, shared by the sink and the log provider. */
 const connection = uwtConnectBroadcastChannel({ channelName: shellChannelName(), enabled });
@@ -197,7 +197,7 @@ export function disposeTelemetry(): void {
 }
 ```
 
-| Must match the shell | `eventNamespace` (ask for the shell's value if the shell isn't in this repo; default `com.uwt`); the off switch (`enabled` / `withTelemetryEnabled`) — it is per realm, so a fragment left on beside a shell that is off still opens a channel nobody hosts |
+| Must match the shell | `eventNamespace` (ask for the shell's value if the shell isn't in this repo; default `com.uwt`) |
 |----------------------|---------------------------------------------------------------------------------------------------------|
 | **Must differ**      | `application` — every forwarded event is stamped with it, which is how fragments are told apart         |
 | **Never create**     | a RUM sink, a credentials provider, a broadcast host, a log provider of its own (in Angular, `UWT_LOG_API_PROVIDER`: `'broadcast'` binds it) |
@@ -212,6 +212,11 @@ Inside a fragment:
   adapter releases below 0.4.0). So fragment records carry the shell's session and user. While the
   shell's RUM client hasn't started, there is no session to stamp.
 - Log lines go to the shell's log provider; a log query is answered by the shell.
+- **Flags are per realm, not inherited.** Publishing the channel does not pass the shell's
+  enablement value to a fragment. Inspect both configuration paths and any deployment adapter
+  or proxy; coordinate rollout explicitly. A fragment left on beside an off shell can open a
+  channel nobody hosts; a disabled fragment forwards nothing while the shell can still record
+  its own events. Do not silently override one flag with the other.
 - Don't call `setUserId()`: it is forwarded and changes the shell's user. The shell owns user
   identity.
 - Don't settle a scenario on a paint (`requestAnimationFrame`): a fragment's hidden realm never
@@ -230,6 +235,28 @@ Inside a fragment:
   suggest the upgrade. Say in the report which case applies: with such a patch, that disposal
   depends on it; without one, that removing the fragment loses the scenarios in flight and, in
   Angular, never destroys the app (`ngOnDestroy` does not run).
+
+## Host readiness is a separate contract
+
+The broadcast identity exchange above is not a page-readiness handshake. Some shells also
+require an application-level ready/failure protocol to measure access or remove a loading state.
+Inspect the host's implementation, supplied reference fragments and deployment adapter before
+deciding whether one is needed. A generic app may supply callbacks and leave the host-specific
+protocol to its deployment; inspect that adapter too rather than assuming it is absent.
+
+- Preserve the host's message names, origin/source checks, correlation IDs, retries,
+  deduplication and cleanup. Do not invent a universal protocol or copy one host's messages into
+  an unrelated app.
+- Keep required readiness independent of event-forwarding enablement and the presence of a
+  broadcast channel. If telemetry is compiled out, ensure the deployment still includes the
+  required readiness path, or explicitly report the incompatibility.
+- Map "usable" to this app's lifecycle and required startup data; don't equate authentication
+  started, bootstrap invoked or a loading screen rendered with ready. Confirm ambiguous criteria
+  (including login, forbidden and welcome pages) rather than copying another app's data calls.
+  Report startup/navigation/required-data failures using only the host's allowed safe fields.
+- Distinguish protocol compatibility from identical application-specific failure coverage.
+  Verify through the actual shell where possible, including forwarding disabled, delayed
+  startup, a required-data failure and retry/remount. State when only a test adapter was used.
 
 ## Verifying
 

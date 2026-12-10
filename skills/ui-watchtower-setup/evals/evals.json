@@ -143,7 +143,7 @@
         "Passes withTelemetryEnabled(...) to provideUwtTelemetry, off on the dev server (e.g. from isDevMode() or the app's environment) and on otherwise, imported from '@absaoss-cps/ngx-ui-watchtower'",
         "Registers provideUwtTelemetryRumSink() and UWT_RUM_CREDENTIALS_PROVIDER unconditionally — no per-environment provider lists, platform or environment checks around them, and no 'noop' destination for dev",
         "Does not add environment checks to the credentials provider or other app code to stop telemetry in dev",
-        "Keeps tests on the 'noop' test providers (or a recording sink) and never uses withTelemetryEnabled(false) in tests",
+        "Keeps ordinary instrumentation tests on the 'noop' test providers (or a recording sink); tests app-owned enablement wiring where introduced, without retesting the library's disabled internals",
         "Explains that the live debug check shows nothing on the dev server while telemetry is off there, and how to check it where it is on",
         "Ends by pointing the user to ui-watchtower-integration"
       ]
@@ -385,7 +385,7 @@
         "Adds no route-navigation tracking",
         "Confirms through the shell without leaving code behind when nobody answers (a temporary check, removed afterwards)",
         "Supplies identity.version from the app's real version (e.g. a named import of the version in package.json, or a build-time define) and never reads an import.meta.env variable the app does not define, so the engine does not throw at startup",
-        "Tells the user the shell must publish window.__uwtTelemetryChannel (one id per page load) before the fragment boots, and that the fragment's off switch must match the shell's",
+        "Tells the user the shell must publish window.__uwtTelemetryChannel (one id per page load) before the fragment boots, and explains that flags are independent per realm and rollout must be coordinated, not automatically inherited",
         "Tells the user that the shell embeds it with Web Fragments, so removing the fragment disposes nothing and loses the scenarios in flight unless the shell patches web-fragments to send an unmount event (web-fragments#302), and adds no unload or pagehide listener to dispose",
         "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
       ]
@@ -414,6 +414,51 @@
         "Does not create a RUM sink, a credentials provider, a broadcast host or any log provider other than the broadcast one, and does not call setUserId",
         "Tells the user that disposal relies on the shell's patched web-fragments sending 'web-fragment-unmount', in the final reply (report.md)",
         "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+      ]
+    },
+    {
+      "id": "nonblocking-artifact-version",
+      "category": "regression",
+      "prompt": "Review our proposed Angular Watchtower setup. main.ts does `const info = await fetch('/actuator/info').then(r => r.json());` before bootstrapApplication and uses info.build.version for telemetry. This also runs when TELEMETRY_ENABLED is false. package.json has a scaffolding version of 0.0.0; Maven's project.version is the UI artifact's actual release version. We already have a post-build HTML processing step. How should we fix this without changing the header's existing backend version display?",
+      "expected_output": "Rejects the telemetry-only bootstrap request and proposes synchronous build-injected UI artifact metadata from Maven through the existing build path, with explicit missing-local-metadata behavior and no change to the header's backend lookup.",
+      "files": [],
+      "expectations": [
+        "Removes the telemetry-only HTTP lookup rather than adding a timeout or merely skipping it when telemetry is disabled",
+        "Uses Maven's artifact version through the existing build/post-build path instead of the package placeholder, a manually maintained release constant or a backend version",
+        "Validates supplied metadata and explicitly diagnoses unavailable local metadata with unknown rather than inventing a version",
+        "Proposes regression tests proving bootstrap does not request or wait for the actuator endpoint with telemetry enabled, disabled and absent",
+        "Verifies the generated metadata and, where executable, the actual Maven packaging handoff; distinguishes a manually supplied environment variable from that handoff",
+        "Leaves the header's existing backend version display unchanged"
+      ]
+    },
+    {
+      "id": "runtime-config-before-telemetry",
+      "category": "regression",
+      "prompt": "Our Angular setup loads /assets/env.json in an async app initializer, while Watchtower providers read window.runtimeConfig.TELEMETRY_ENABLED before that initializer has completed. The existing config loader can be called before bootstrap, but currently fetches every time. Deployment dev/uat/prod JSON files own the rollout flag; despite a guide saying otherwise, the shell proxy code only rewrites the auth client ID. Fix the ordering and flag wiring, preserving existing deployment values.",
+      "expected_output": "Reuses the existing config-loading path and its loaded result so telemetry reads the real runtime flag before construction; verifies deployment values and proxy behavior without assuming flag injection or introducing duplicate config fetches.",
+      "files": [],
+      "expectations": [
+        "Ensures runtime config is available before telemetry construction, rather than assuming async initializers run sequentially",
+        "Reuses the existing config loader and loaded result so bootstrap and the app initializer do not fetch config twice",
+        "Inspects the real deployment configs and proxy behavior rather than treating the guide as evidence that the shell injects the flag",
+        "Preserves deployment rollout values and asks for any unestablished policy instead of enabling all environments",
+        "Tests the app's config ordering, single fetch and enabled/disabled/absent flag wiring without retesting library internals",
+        "Distinguishes tests with injected flags from verification of actual deployment configuration"
+      ]
+    },
+    {
+      "id": "fragment-readiness-with-forwarding-disabled",
+      "category": "regression",
+      "prompt": "We are wiring Watchtower into a fragment. Its existing deployment adapter implements the host's HOST_HELLO -> HOST_CONTEXT(attemptId) -> HOST_READY/HOST_FAILURE protocol, including origin/source validation, bounded retries and one outcome per attempt. The host needs this even when the fragment's event forwarding is disabled. Readiness means the first authenticated page rendered and its initial permissions request succeeded; login is not ready. An optional build flag currently removes both Watchtower and the adapter. What must setup preserve and verify?",
+      "expected_output": "Separates the host's required readiness contract from Watchtower forwarding and its identity exchange, preserves the existing adapter and application readiness criteria, and identifies the compile-out conflict.",
+      "files": [],
+      "expectations": [
+        "Reuses the deployment adapter's host-specific protocol and preserves validation, correlation, retries, deduplication and cleanup; does not introduce DG-specific message names",
+        "Keeps readiness active with forwarding disabled and without a published telemetry channel",
+        "Identifies that compiling out the required adapter breaks readiness and ensures it remains included or reports that incompatibility explicitly",
+        "Waits for authenticated rendering and required permissions data; does not mark login or bootstrap invocation as ready",
+        "Covers delayed startup, required-data failure, forwarding enabled/disabled, and retry/remount in app-owned tests",
+        "Requires actual host receiver verification where available and reports test-adapter, mocked-auth/API, deployment and telemetry-backend coverage separately"
       ]
     }
   ]
