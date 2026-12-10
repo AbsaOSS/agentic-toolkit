@@ -202,7 +202,9 @@ including on a short viewport.
 ## Embedded apps and shadow roots
 
 When the page runs as a fragment or micro-frontend, open it through its real host application as well as directly.
-Confirm the host and fragment both loaded and that the expected page state is present before scanning. Open shadow
+Confirm the host and fragment both loaded and that the expected page state is present before scanning. Assert it in
+the test: the host element exists, its shadow root is open, and a document-level query for the page's content finds
+nothing, so the same check can't pass on the standalone page. Open shadow
 roots form separate DOM and stylesheet trees: document-level `querySelectorAll` and injected styles do not inspect
 or affect them. Use checks that explicitly traverse open roots and verify the fragment's rendered controls and
 computed styles there. For closed roots, test through the host's supported hooks and keyboard-visible behavior; do
@@ -296,8 +298,9 @@ node <skill>/scripts/compare-screenshots.mjs compare shots /orders "/orders@@#ex
 6. Measuring beats looking. `compare` already lists, for every pair that differs, the elements whose box changed at
    that width (`boxes:`), the elements whose colour, background, border, outline, font or opacity changed
    (`styles:`), and the pair's diff image; `compare-screenshots.mjs boxes <path> --base … --head …` lists the boxes
-   for one page with a longer list. Elements are matched by position in the DOM tree (not by class name). The cause
-   is usually the first element whose own size changed; in a right-aligned row, the siblings before it move too. If
+   for one page with a longer list. Elements are matched by tag, class and own text, in page order, so a wrapper you
+   added (a landmark, a list) doesn't break the match; elements with no match are counted as only in head or only
+   in base, so measure those yourself. The cause is usually the first element whose own size changed; in a right-aligned row, the siblings before it move too. If
    no box or style changed, the difference is an image, a pseudo-element or anti-aliasing. `compare` also writes
    overview images (`comparison-N.png`: every changed region as base | head | diff, each distinct change once) and
    `comparison.md` with one row per differing pair: open every overview image, fill in each row's last three cells,
@@ -307,7 +310,8 @@ node <skill>/scripts/compare-screenshots.mjs compare shots /orders "/orders@@#ex
    position can differ by a few pixels between two loads of the same code. Compare each side with itself several
    times before calling a small difference a regression. The diff lists each separate changed region with its box
    and pixel count: a region that also shows up when the base is compared with itself is noise, the others need a
-   cause.
+   cause. A difference that repeats and doesn't show when the base is compared with itself is never noise: trace it
+   to a rule, then fix it or mark it intended.
 8. States the comparison tool can't reach by clicking (a failed request, a loading state) need the same mocked
    responses on both servers: take those screenshots with a small script that routes the requests the same way on
    each, then compare the two folders with `compare-screenshots.mjs diff`.

@@ -212,7 +212,7 @@
       ],
       "expectations": [
         "Does not start fixing page-level issues",
-        "Points to or defers to the accessibility infrastructure setup"
+        "Recognises that setting up accessibility test infrastructure is outside this skill's scope: points to accessibility-infra-setup for Angular apps, otherwise says so, and does not run the page-fix workflow"
       ]
     },
     {

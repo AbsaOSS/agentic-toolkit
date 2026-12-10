@@ -184,8 +184,8 @@ Accessible name priority: visible text content → `aria-labelledby` → `aria-l
   announcements unless a demonstrated user need requires them and the library has no suitable behavior. If the stack
   is capped, verify that adding a routine or transient notification cannot evict an important persistent error
   without leaving its information available elsewhere; test the cap with several simultaneous failures.
-- Results that arrive later in a dialog (checks finishing, validation results) belong in a `role="status"` summary
-  so they are announced without moving focus.
+- Results that arrive later in a dialog (checks finishing, validation results) are announced without moving focus,
+  through the design system's live announcer; add a `role="status"` summary only when there is none.
 - Form errors: put text next to the field, link it with `aria-describedby`, set `aria-invalid="true"`, and move
   focus to the first error or an error summary on submit.
 
@@ -242,7 +242,9 @@ Accessible name priority: visible text content → `aria-labelledby` → `aria-l
   shrink below its buttons and let them spill over the next column. At normal text size the column is wider than
   its content anyway, so the layout doesn't change.
 - Pointer targets: at least 24×24 CSS px (`min-width`/`min-height`, or padding). A larger invisible hit area via
-  pseudo-element keeps the design.
+  pseudo-element keeps the design: `position: relative` on the control and `::before { content: ''; position:
+  absolute; inset: -2px }`. Growing the control itself (size, padding, or a negative margin) changes its box, which
+  the screenshot comparison reports as moved.
 
 ## Off-screen and hidden content
 
@@ -276,7 +278,9 @@ Content that is out of view but still in the DOM is reachable by Tab and screen 
   popup alone with `region` disabled for that scan only, and note it in the test.
 - Rich text editors: Tab often types a tab character, and in lists, quotes and code blocks Tab and Shift+Tab indent
   and outdent instead. In an empty list item that leaves no way out (WCAG 2.1.2). Turn off every key binding that
-  takes Tab through the editor's options, and test Tab and Shift+Tab from plain text and from an empty list item. The editable
+  takes Tab through the editor's options, and test both Tab and Shift+Tab from plain text and from an empty list
+  item (four cases). Change only what the trap and the names need: leave the editor's own look (borders, toolbar)
+  as it is and list other style problems in the report. The editable
   area is usually a plain `contenteditable` element: give it `role="textbox"`, `aria-multiline="true"` and a name
   that matches its visible label. Every place that uses the editor must pass that name: a textbox without one is a
   new axe failure. Toolbar dropdowns and their options often have no names, and color swatches are smaller than
@@ -316,8 +320,10 @@ directly, and handle a missing service with a plain fallback.
   contrast failure. Test the actual hover/focus treatment and prefer a local state overlay or another approved
   design-system treatment; ask the design owner before proposing a token change.
 - A brand or accent color that fails: list every background it is used on (white, tinted card, hover, selected,
-  highlighted row) and test each candidate token against all of them. If none passes everywhere, use a different
+  highlighted row) and test each candidate token against all of them; put every candidate × background ratio in the
+  report, as a table. If none passes everywhere, use a different
   shade per background. Define new colors as tokens next to the existing ones, and flag them for the design owner.
+  Flag a changed color in the report even when it reuses an existing token: the page still looks different.
 - When the fix belongs in the design system (darkening the failing token itself): keep its shade scale in order
   (a "darken1" must stay darker than the base), check every theme that puts text on that color (a dark "contrast"
   color may need to become white), and add a test that reads the palette file and checks the ratios, so a later

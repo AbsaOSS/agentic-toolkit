@@ -72,7 +72,8 @@ Copy this checklist and track progress:
    embedded in a host page that provides its own landmarks (a micro-frontend); check that mode in the actual host
    app, not only on a standalone route that imitates its URL or CSS class. Confirm the embedded page rendered and,
    when it uses an open shadow root, that the checks reached into it. If the root is closed, use the host's supported
-   test hooks and verify through browser-visible behavior; don't report an empty DOM query as a pass.
+   test hooks and verify through browser-visible behavior; don't report an empty DOM query as a pass. In the report,
+   say which host you tested (the real one or a stand-in) and which host modes you could not test.
 6. Reach hard-to-reach states on purpose instead of skipping them: mock a failing request to get an error message,
    return a short-lived token from the mocked sign-in request to get a session-expired dialog (writing the token into
    storage skips the code that reads it), mock an empty response for the empty state
@@ -130,12 +131,14 @@ look for), `--storage <state.json>` (a saved Playwright login state for pages be
 saved login state cannot hold). The first
 three also take `--click "<selector>;;<selector>"` (clicks to open a menu or dialog before checking);
 `compare-screenshots` takes the clicks per path instead (`/orders@@#export;;#next`). If a requested `--wait` or
-`--click` target is missing, the script fails instead of silently checking a different state. `text-size-check` also takes
+`--click` target is missing, the script fails instead of silently checking a different state. Then stop and ask:
+don't check a nearby state instead, not even as leads. `text-size-check` also takes
 `--scope <selector>` to report only one part of the page, such as `[role="dialog"]`.
 
 - **Keyboard:** Tab and Shift+Tab through everything. Every interactive element is reachable, in a logical order,
   with a visible focus indicator that is not hidden behind sticky UI. No keyboard traps. Enter/Space/Esc/arrow
-  keys work as users expect for buttons, menus, dialogs and widgets. Open **every** menu, dropdown and dialog with
+  keys work as users expect for buttons, menus, dialogs and widgets. `keyboard-walk.mjs` presses only Tab: press
+  Enter and Space yourself on every button you add or change, and test it. Open **every** menu, dropdown and dialog with
   the keyboard and check where focus lands (inside it, not on `<body>`) and where it returns on Esc (the opener).
   In arrow-driven widgets, check that expected visual and accessible state changes happen promptly without another
   interaction.
@@ -143,9 +146,9 @@ three also take `--click "<selector>;;<selector>"` (clicks to open a menu or dia
   markup), the right role, and its state exposed (expanded, selected, checked, busy, current).
 - **Text size and reflow:** set the browser/root font size to 200% and the viewport to 320 CSS px wide. All text
   grows, and nothing is cut off, overlaps, or needs two-dimensional scrolling (except truly 2D content like maps or
-  tables). Also try a short viewport height (for example 320×256 or 640×360 CSS px) when sticky controls or wrapped
-  toolbars may cover content; test the actual zoomed viewport rather than approximating browser zoom with font-size
-  CSS alone. Check **every dialog and menu** this way too, not only the page: they are sized separately and often
+  tables). When sticky controls or wrapped toolbars may cover content, also try short viewports, both 320×256 and
+  640×360 CSS px, and put both in the regression test; test the actual zoomed viewport rather than approximating
+  browser zoom with font-size CSS alone. Check **every dialog and menu** this way too, not only the page: they are sized separately and often
   in px.
 - **Responsive shell scrolling:** identify what actually scrolls (the document, main content, or an inner panel).
   At the narrow breakpoint and just above it, scroll that content and verify any sidebar meant to stay pinned does
@@ -186,8 +189,11 @@ perceivability, then polish). For each group:
    changed region of every differing pair as base | head | diff, each distinct change once) and `comparison.md`, a
    table with one row per differing pair. Open every overview image, read each pair's `boxes:` and `styles:` lines,
    and trace each change to a rule in your diff. Fill in every row of the table, at every width you compared (what
-   the diff image shows, the cause, and intended, regression or noise), and put the table in the report. Fix every
-   regression, small ones included (a popup 2 px off is a regression), and compare again.
+   the diff image shows, the cause, and intended, regression or noise), from what you saw, not with a script, and
+   put the table in the report with the script's `shot … (viewport N px)` lines. Noise is only what also shows when
+   the base is compared with itself, or goes away on a repeat. Fix every regression, small ones included (a popup
+   2 px off is a regression), and compare again. A difference your own change causes is a regression, even where
+   the base layout is already broken: fix it, or list it as not fixed, never as intended.
 4. Move on only when the group is green.
 
 Rules while fixing:
@@ -214,7 +220,9 @@ Rules while fixing:
 2. **Prove the new tests catch the problems:** temporarily revert only the fix, run the new tests and confirm they
    fail; restore the fix and confirm they pass. If a test passes on the old code, check that it exercises the reported
    environment, state and interaction sequence (the last page of a list, where the widget re-focuses and scrolls,
-   instead of a middle page); change the scenario, not the assertion. Check a suspected issue on every page you
+   instead of a middle page); change the scenario, not the assertion. A test that fails on the old code only
+   because an element it looks up is missing there proves nothing: revert just the fix it covers and run it again.
+   Check a suspected issue on every page you
    plan to fix it on: a detail such as a sticky footer can make it a non-issue there. A probe can be wrong too:
    pressing a button that is still disabled looks like lost focus. For timing-sensitive problems, include repeated
    visits where relevant and retry within a fixed limit: a single passing run does not disprove the problem. If the
@@ -229,6 +237,7 @@ Rules while fixing:
    check, the project's functional tests for pages that use any shared component you changed, and the screenshot
    comparison with the base branch (Step 5.3). Passing scans are not a substitute for the comparison. Run the new
    tests several times (`--repeat-each`) before calling them stable, and report any failure you could not explain.
+   Run every check again after your last code change, and report only results from after it.
    A test that fails only sometimes: run it on the code without your change before blaming the change, and report
    it as an existing problem if it fails there too. After editing files, let the dev server finish rebuilding before
    running tests: a reload mid-test drops focus. Don't stop a dev server in the same command as the run that uses
@@ -340,14 +349,16 @@ report template line by line and give each a result: done (with its evidence), n
   size and fixes every page that uses it. Prove it with screenshots of those pages, and list them as shared code.
 - **Placeholder is not a label.** Inputs labelled only by a placeholder need an accessible name (visible label,
   or the component's accessible-name option with the placeholder text contained in it) and an `autocomplete`
-  token where the field is personal data or a credential.
+  token where the field is personal data or a credential. A PIN or password field is a credential: use
+  `current-password`, `new-password` or `one-time-code`, not `off`. That is a fix, not a design decision.
 - **Check existing announcements before adding live regions.** Toasts and notification components often announce
   themselves already; inspect their DOM before adding another.
 - **Don't write environment claims into tests.** Comments such as "no credentials needed" are true only for one
   setup; tests move between repos. Describe what the test does, not where it runs.
-- **Shared code has a blast radius.** Before editing a shared component, directive, mixin or global style, search for
-  every use, run the tests for those places, and look at one or two of them in the browser. A fix that is right for
-  this page can break another.
+- **Shared code has a blast radius.** Before editing a shared component, directive, mixin or global style, search
+  the code for every use (not only the README or docs), put the search and what it found in the report, run the
+  tests for those places, and look at one or two of them in the browser. A fix that is right for this page can
+  break another.
 - **Scan whole states, not just the happy path.** Open menus, dialogs and error states are where most violations
   hide. Everything inside a dialog or panel you check is in scope, including text that appears later (the result
   of a check that runs while the user types): announce it, keep real spaces in it, and never exclude part of a
