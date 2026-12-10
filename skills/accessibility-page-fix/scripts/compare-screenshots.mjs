@@ -18,7 +18,8 @@
 //   and <out>/comparison.md: one table row per differing pair, with empty cells for what the diff image shows, the
 //   cause, and whether it is intended, a regression or noise.
 // boxes: finds WHY two screenshots differ. Lists the elements whose position or size differs between the builds,
-//   matched by their place in the DOM tree. The first one in the list is the cause; the rest only moved.
+//   matched by tag, class and own text (in page order), so wrappers added around them don't break the match. The
+//   first one in the list is the cause; the rest only moved.
 // --full: the page is captured at its whole height, including content that scrolls INSIDE the page (app shells
 //   often scroll an inner container, so Playwright's own fullPage only captures the first screen).
 // Animations, transitions and the text caret are frozen so that only real differences show up.
@@ -101,8 +102,9 @@ async function capture(url, file, viewport, options, clicks = '') {
 const STYLES = ['color', 'background-color', 'border-color', 'outline', 'font-size', 'font-weight', 'opacity', 'fill'];
 
 /**
- * Every element's box (left, top, width, height) and STYLES, keyed by its place in the DOM tree, open shadow roots
- * included.
+ * Every element's box (left, top, width, height) and STYLES, open shadow roots included. Elements are keyed by what
+ * they are (tag, class and own text, counted in page order), not by their place in the tree, so a wrapper added
+ * around them (header, main, a list) doesn't break the match. `at` is the place in the tree, for showing.
  */
 async function elementBoxes(url, viewport, options, clicks = '') {
   const [width, height] = viewport;
@@ -110,20 +112,28 @@ async function elementBoxes(url, viewport, options, clicks = '') {
   await freeze(page);
   const boxes = await page.evaluate(styles => {
     const out = {};
-    const walk = (el, at) => {
+    const seen = {};
+    const walk = (el, at, parent) => {
       const r = el.getBoundingClientRect();
       // getAttribute, not className: an SVG element's className is an object, not a string
       const cls = (el.getAttribute('class') || '').split(/\s+/).filter(Boolean).slice(0, 2).join('.');
+      const label = el.tagName.toLowerCase() + (cls ? '.' + cls : '');
+      const own = [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+      const signature = `${label} "${own}"`;
+      seen[signature] = (seen[signature] ?? 0) + 1;
+      const key = `${signature} #${seen[signature]}`;
       const computed = getComputedStyle(el);
-      out[at] = {
-        label: el.tagName.toLowerCase() + (cls ? '.' + cls : ''),
+      out[key] = {
+        at,
+        label,
+        parent,
         box: [r.left, r.top, r.width, r.height].map(n => Math.round(n * 10) / 10),
         style: Object.fromEntries(styles.map(name => [name, computed.getPropertyValue(name)])),
       };
-      [...el.children].forEach((child, i) => walk(child, `${at}/${i}`));
-      [...(el.shadowRoot?.children ?? [])].forEach((child, i) => walk(child, `${at}/shadow/${i}`));
+      [...el.children].forEach((child, i) => walk(child, `${at}/${i}`, key));
+      [...(el.shadowRoot?.children ?? [])].forEach((child, i) => walk(child, `${at}/shadow/${i}`, key));
     };
-    walk(document.body, 'body');
+    walk(document.body, 'body', '');
     return out;
   }, STYLES);
   await browser.close();
@@ -137,34 +147,35 @@ async function elementBoxes(url, viewport, options, clicks = '') {
 function styleChanges(base, head) {
   const changed = [];
   const keys = {};
-  for (const [at, h] of Object.entries(head)) {
-    const b = base[at];
-    if (!b || b.label !== h.label) continue;
-    keys[at] = new Set();
-    const parent = keys[at.replace(/\/(shadow\/)?\d+$/, '')];
+  for (const [key, h] of Object.entries(head)) {
+    const b = base[key];
+    if (!b) continue;
+    keys[key] = new Set();
+    const parent = keys[h.parent];
+    const at = h.at;
     const own = [];
     for (const name of STYLES) {
       if (b.style[name] === h.style[name]) continue;
       // Borders, outlines and SVG fills default to the text color: a change there that only follows it adds nothing
       if (['border-color', 'outline', 'fill'].includes(name) && b.style[name].includes(b.style.color) && h.style[name].includes(h.style.color)) continue;
-      const key = `${name} ${b.style[name]} -> ${h.style[name]}`;
-      keys[at].add(key);
-      if (!parent?.has(key)) own.push(key);
+      const change = `${name} ${b.style[name]} -> ${h.style[name]}`;
+      keys[key].add(change);
+      if (!parent?.has(change)) own.push(change);
     }
-    if (own.length) changed.push({ at, label: h.label, change: own.join('; ') });
+    if (own.length) changed.push({ at, label: h.label, change: own.join('; '), box: h.box });
   }
   return changed;
 }
 
-/** Elements whose box differs, matched by their place in the tree; the first one is the cause, the rest only moved. */
+/** Elements whose box differs, matched by their key; the first one is the cause, the rest only moved. */
 function boxChanges(base, head) {
   const changed = [];
   let compared = 0;
-  for (const [at, h] of Object.entries(head)) {
-    const b = base[at];
-    if (!b || b.label !== h.label) continue; // the trees diverge here: an element was added or removed
+  for (const [key, h] of Object.entries(head)) {
+    const b = base[key];
+    if (!b) continue; // added, or its tag, class or text changed
     compared++;
-    if (b.box.join() !== h.box.join()) changed.push({ at, label: h.label, base: b.box, head: h.box });
+    if (b.box.join() !== h.box.join()) changed.push({ at: h.at, label: h.label, base: b.box, head: h.box });
   }
   return { changed, compared, baseCount: Object.keys(base).length, headCount: Object.keys(head).length };
 }
@@ -272,8 +283,10 @@ async function diffFolders(beforeDir, afterDir, outDir) {
 
 /**
  * Writes comparison-1.png, comparison-2.png…: every changed region of every differing pair as base | head | diff
- * crops. A crop that looks exactly the same in several places (one change repeated on many pages and widths) is shown
- * once, so a few images cover every pair. Returns the images and, per pair, the rows that show its regions.
+ * crops. One change repeated on many cards, pages and widths is shown once, so a few images cover every pair: regions
+ * whose overlapping elements have the same measured change (same tag and class, same style change or shift) share a
+ * row, even when their text differs. A region with no measured change shares a row only with crops that look exactly
+ * the same, so noise and unexplained changes stay visible. Returns the images and, per pair, the rows that show it.
  */
 async function overview(outDir, results) {
   const files = [];
@@ -283,7 +296,8 @@ async function overview(outDir, results) {
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  const found = new Map(); // crop image -> the pair of each region that looks like it
+  const found = new Map(); // measured change (or crop image) -> the first crop and the pair of each region
+  const overlaps = (box, g) => box[0] <= g.right && box[0] + box[2] >= g.left && box[1] <= g.bottom && box[1] + box[3] >= g.top;
   for (const r of pairs) {
     const images = ['base', 'head', 'diff'].map(dir => fs.readFileSync(path.join(outDir, dir, r.name)).toString('base64'));
     const crops = await page.evaluate(async ([images, regions]) => {
@@ -311,9 +325,15 @@ async function overview(outDir, results) {
         return canvas.toDataURL('image/png');
       });
     }, [images, r.regions]);
-    for (const crop of crops) found.set(crop, [...(found.get(crop) ?? []), r.name]);
+    crops.forEach((crop, i) => {
+      const causes = (r.causes ?? []).filter(c => overlaps(c.box, r.regions[i])).map(c => c.text);
+      const key = [...new Set(causes)].sort().join('; ') || crop;
+      const group = found.get(key) ?? { crop, names: [] };
+      group.names.push(r.name);
+      found.set(key, group);
+    });
   }
-  const groups = [...found];
+  const groups = [...found.values()].map(g => [g.crop, g.names]);
   const ROWS = 6;
   for (let start = 0; start < groups.length; start += ROWS) {
     const file = `comparison-${files.length + 1}.png`;
@@ -385,10 +405,12 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
     if (!shot || r.status === 'identical' || r.status.startsWith('missing')) continue;
     // Measure why this pair differs, at its own width: the first element whose box changed is the cause
     const [base, head] = await Promise.all(['base', 'head'].map(side => elementBoxes(String(flags[side]).replace(/\/$/, '') + shot.route, shot.viewport, flags, shot.clicks)));
-    const { changed } = boxChanges(base, head);
+    const { changed, compared, baseCount, headCount } = boxChanges(base, head);
+    const unmatched = baseCount > compared || headCount > compared;
     const styled = styleChanges(base, head);
     const measured = [
-      ...(changed.length ? [] : ['boxes: no element moved or changed size']),
+      ...(changed.length ? [] : [`boxes: no ${unmatched ? 'matched ' : ''}element moved or changed size`]),
+      ...(unmatched ? [`boxes: ${headCount - compared} elements only in head, ${baseCount - compared} only in base (added, removed, or their tag, class or text changed)`] : []),
       ...changed.slice(0, 3).map(c => `boxes: ${c.label} at ${c.at}: base ${c.base.join(', ')} -> head ${c.head.join(', ')}`),
       ...(changed.length > 3 ? [`boxes: … ${changed.length - 3} more elements moved`] : []),
       ...(styled.length ? [] : ['styles: no computed style changed (look for an image, a pseudo-element or anti-aliasing)']),
@@ -396,6 +418,12 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
       ...(styled.length > 3 ? [`styles: … ${styled.length - 3} more elements changed style`] : []),
     ];
     for (const line of measured) console.log(`    ${line}`);
+    // What the overview groups this pair's regions by: each changed element and its change (a shift as a delta, so
+    // the same shift at another place or width matches)
+    r.causes = [
+      ...styled.map(c => ({ box: c.box, text: `${c.label}: ${c.change}` })),
+      ...changed.map(c => ({ box: c.head, text: `${c.label} moved by ${c.head.map((n, i) => Math.round((n - c.base[i]) * 10) / 10).join(', ')}` })),
+    ];
     // Screenshots of different sizes get no diff image
     const image = r.status.startsWith('different size') ? '' : path.join('diff', r.name);
     if (image) console.log(`    diff image: ${path.join(outDir, image)}`);
