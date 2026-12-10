@@ -1,12 +1,13 @@
 # ngx-ui-watchtower API reference (Angular adapter)
 
-`@absaoss-cps/ngx-ui-watchtower` (latest release, 0.5.1; if the installed typings differ, they win)
+`@absaoss-cps/ngx-ui-watchtower` (latest release, 0.6.0; if the installed typings differ, they win)
 is the Angular adapter over the core `@absaoss-cps/ui-watchtower`: providers, injectable services
 and Observables around the same engine. Installing it installs the core — never add the core to an
 Angular app yourself. **Behaviour** (identity and defaults, scenarios, BI events, logging, the RUM
 broker contract, what reaches the wire, debug flags, shells and fragments) is the core's:
-`ui-watchtower-api.md` §3–§12. This file covers only the Angular wiring. Items marked *0.4.0+*
-don't exist in older releases (§8). Import only from the two entry points below — no deep imports.
+`ui-watchtower-api.md` §3–§12. This file covers only the Angular wiring. Items marked *0.4.0+* or
+*0.6.0+* don't exist in older releases (§8). Import only from the two entry points below — no
+deep imports.
 
 ## Contents
 
@@ -98,6 +99,20 @@ inert loggers, no RUM start, no channel, no host election, destination `init` sk
 
 `provideUwtTelemetrySink('noop')` is not the same: it only stops shipping.
 
+**One feature off** (*0.6.0+*): `enabled: false` in `withScenarios()`, `withBIEvents()` or
+`withLogging()`. That feature is inert; the destination still starts. All three off keeps only
+RUM's automatic telemetry (core §2):
+
+```ts
+provideUwtTelemetry(
+  identity,
+  withScenarios({ enabled: false }),
+  withBIEvents({ enabled: false }),
+  withLogging({ enabled: false })
+),
+provideUwtTelemetryRumSink()
+```
+
 ## 4. Services, and the core they wrap
 
 Root services, one per concern, each built on the core's class for it. Inject them where the
@@ -141,7 +156,7 @@ running destination (e.g. `setUserId`).
 
 ## 6. Not yet released
 
-In ui-watchtower #29 (open), not in 0.5.1. Use one only when the installed typings export it; never
+In ui-watchtower #29 (open), not in 0.6.0. Use one only when the installed typings export it; never
 wire it from this list alone:
 
 - `uwtScenarioHeaderInterceptor()`, `uwtScenarioContext(scenario)`, `UWT_DEFAULT_SCENARIO_HEADER`,
@@ -151,7 +166,7 @@ wire it from this list alone:
 - `provideUwtTelemetryRumSink({ traceHeaderExcludeUrls })` (`UwtRumSinkOptions`): keeps the trace
   header off a path.
 - `provideUwtTelemetrySink('broadcast')` following the shell's channel by itself; the X-Ray header
-  on relative same-origin URLs (in 0.5.1, only absolute ones get it, so most `HttpClient` calls
+  on relative same-origin URLs (in 0.6.0, only absolute ones get it, so most `HttpClient` calls
   don't); and the shell's RUM client tracing nested fragments' requests.
 
 ## 7. Testing
@@ -185,3 +200,6 @@ Below 0.4.0:
 - Every `setUserId(undefined)` started a new session; scenario records had no `sessionElapsed`; BI
   events had no `sessionId`/`userId`; `uwtMarkSessionStart` didn't exist; `track()` had an
   `eventType` option (removed in 0.4.0).
+
+Below 0.6.0, a feature has no `enabled` (§3): the only switch, `withTelemetryEnabled`, also stops
+RUM.

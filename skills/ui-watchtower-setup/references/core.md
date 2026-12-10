@@ -122,6 +122,10 @@ builds.
 app's config and pass it to the engine, the RUM sink and, in a shell or fragment, the broadcast
 classes and the connection. Everything else stays as it is.
 
+**Only RUM's automatic telemetry** (only when the user asks; SKILL.md Step 3): add
+`scenarios: { enabled: false }`, `bi: { enabled: false }` and `logging: { enabled: false }` to the
+engine options (0.2.0+). The RUM sink and the broadcast classes keep the app's `enabled`.
+
 **Credentials**: `new AppRumCredentialsProvider()` from `assets/rum-credentials.provider.ts`. It
 uses `fetch`; use the app's HTTP client instead if that is what adds the broker's auth.
 

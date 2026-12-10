@@ -101,6 +101,9 @@ export const appConfig: ApplicationConfig = {
   reads config already available at bootstrap (read once, at startup):
   `provideUwtTelemetry(identity, withTelemetryEnabled(environment.name !== 'dev'))`. Never omit or
   wrap providers per environment or swap in `'noop'` (SKILL.md Step 3).
+- **Only RUM's automatic telemetry** (only when the user asks; SKILL.md Step 3): keep every
+  provider and add `withScenarios({ enabled: false })`, `withBIEvents({ enabled: false })` and
+  `withLogging({ enabled: false })` to `provideUwtTelemetry` (0.6.0+).
 - The templates are plain classes, created by `useClass`. To use `HttpClient` (when an interceptor
   adds the broker's or log backend's auth), give the class a `private readonly http =
   inject(HttpClient)` field.

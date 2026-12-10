@@ -1,7 +1,7 @@
 # ui-watchtower API reference (core)
 
 The public surface of `@absaoss-cps/ui-watchtower`, the framework-independent core (latest
-release, 0.1.1; if the installed typings differ, they win). It works in any frontend — plain
+release, 0.2.0; if the installed typings differ, they win). It works in any frontend — plain
 JavaScript or TypeScript, in any framework — and touches no browser global when
 imported. An Angular app uses the adapter instead, `@absaoss-cps/ngx-ui-watchtower`
 (`ngx-ui-watchtower-api.md`), which wraps these same objects; everything below about behaviour
@@ -113,6 +113,14 @@ off:
 
 `new UwtNoopTelemetrySink()` is not the same: it only stops shipping.
 
+**Turning one feature off** (0.2.0+) — `enabled: false` in that feature's override:
+`scenarios: { enabled: false }`, `bi: { enabled: false }`, `logging: { enabled: false }`. That
+feature is inert as above; the destination still starts, and `setUserId` and `flush` still reach
+it. With all three off, RUM sends only what it collects by itself (page views, errors,
+performance, HTTP; its app monitor config, §7, sets which). The engine's `enabled: false` wins.
+The broadcast classes follow only the engine's switch, and a shell's host relays whatever
+fragments send: each realm sets its own features.
+
 ## 3. Identity and configuration defaults
 
 ```ts
@@ -130,6 +138,8 @@ interface UwtTelemetryIdentity {
 | `bi`                     | `dedupWindowMs: 400`, `dedupMaxKeys: 100`, `redact: true`                                                                     |
 | `logging`                | `minLevel: 'log'` (`'log' \| 'warn' \| 'error'`), `levels?` per logger name, `mirrorErrorsToRum: false`, `redact: true`        |
 | `redaction`              | `extraKeyPatterns: []`, `maxStringLength: 1024`, `maxKeys: 50`, `maxStackLength: 2048`, `includeStack: true`, `stripUrlQuery: true`, `scanValuePatterns: []` (`'email' \| 'creditCard' \| 'ssn' \| 'ipv4' \| 'phone'`), `extraValuePatterns: []`, `extraValueTransforms: []` |
+
+`scenarios`, `bi` and `logging` also take `enabled` (default `true`; 0.2.0+): §2.
 
 Always on, even with `redact: false`: the credential key denylist (`password`, `secret`, `token`,
 `auth`, `credential`, `cookie`, `api-key`, `bearer`, `jwt`, `signature`, `session-key`, `ssn` —
@@ -505,7 +515,7 @@ messages, for verification.
 
 ## 13. Not yet released
 
-These are in ui-watchtower #29 (open), not in core 0.1.1 or adapter 0.5.1. Use one only when the
+These are in ui-watchtower #29 (open), not in core 0.2.0 or adapter 0.6.0. Use one only when the
 installed package's typings have it; never wire it from this list alone:
 
 - Fragments that follow the shell's channel by themselves, with no `channelName`.

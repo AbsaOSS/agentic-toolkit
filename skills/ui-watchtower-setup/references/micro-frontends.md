@@ -86,7 +86,7 @@ export function shellChannelName(): string {
 - Server rendering on the core path: Node has a `BroadcastChannel` too, so give the host, the
   connection and the broadcast classes `enabled: enabled && typeof window !== 'undefined'`. (The
   Angular adapter checks the platform itself.)
-- Current releases (core 0.1.1, adapter 0.5.1) need this. A later release may find the shell's
+- Current releases (core 0.2.0, adapter 0.6.0) need this. A later release may find the shell's
   channel by itself (ui-watchtower #29, unreleased); an explicit channel keeps working then.
 
 ## Shell
@@ -216,7 +216,10 @@ Inside a fragment:
   enablement value to a fragment. Inspect both configuration paths and any deployment adapter
   or proxy; coordinate rollout explicitly. A fragment left on beside an off shell can open a
   channel nobody hosts; a disabled fragment forwards nothing while the shell can still record
-  its own events. Do not silently override one flag with the other.
+  its own events. Do not silently override one flag with the other. The same holds for a
+  feature's `enabled: false` (`withScenarios` / `withBIEvents` / `withLogging`, or the core's
+  `scenarios` / `bi` / `logging`): the shell's host forwards whatever a fragment sends, so a
+  page with only RUM's automatic telemetry needs those features off in each fragment too.
 - Don't call `setUserId()`: it is forwarded and changes the shell's user. The shell owns user
   identity.
 - Don't settle a scenario on a paint (`requestAnimationFrame`): a fragment's hidden realm never

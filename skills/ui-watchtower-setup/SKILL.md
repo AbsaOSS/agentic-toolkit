@@ -8,9 +8,10 @@ description: >
   name vocabulary, migration of a hand-written RUM integration, tests, and a confirmation that it
   works, chosen with the user. Use when asked to add, install, set up or wire ui-watchtower,
   ngx-ui-watchtower, UI telemetry or CloudWatch RUM in a web app, replace a RumService or an
-  aws-rum-web wrapper, connect a micro-frontend shell or fragment, or turn telemetry off in some
-  environments. NOT for: instrumenting the app's own journeys or BI events
-  (→ ui-watchtower-integration), dashboards, server-side or native mobile apps.
+  aws-rum-web wrapper, connect a micro-frontend shell or fragment, turn telemetry off in some
+  environments, or keep only RUM's automatic telemetry. NOT for: instrumenting the app's own
+  journeys or BI events (→ ui-watchtower-integration), dashboards, server-side or native mobile
+  apps.
 license: Apache-2.0
 compatibility: >
   Requires a browser app built from npm packages (a bundler or a framework CLI) and npm registry
@@ -107,7 +108,7 @@ Read before writing anything — extend the app, don't restructure it.
    `addSessionAttributes`, a `RumService`, or another analytics SDK. If RUM is already wired, Step 5
    applies. If ui-watchtower is partly wired, run only the steps for what is missing; if nothing
    is, offer `ui-watchtower-integration` — unless the request is itself a wiring change (e.g.
-   turning telemetry off in some environments, Step 3), which you make here.
+   turning telemetry, or some of its features, off, Step 3), which you make here.
 7. **Realm role** — standalone app, **shell** that embeds fragments (Web Fragments, iframes on the
    same origin, separately started apps), or **fragment** inside a shell. Look for
    `<web-fragment>`, fragment gateways, remote-entry config. Code that runs in the host's realm (a
@@ -202,6 +203,14 @@ value from browser globals (e.g. hostname), guard it — this also runs during s
   config ordering, absence of startup network dependencies and readiness independence with the
   flag on, off and absent where relevant. In a shell with fragments, see
   `references/micro-frontends.md`.
+- **Only RUM's automatic telemetry** (only when the user asks: page views, errors, performance and
+  HTTP, but no scenarios, BI events or logs): keep every provider and turn those features off —
+  `withScenarios({ enabled: false })`, `withBIEvents({ enabled: false })`,
+  `withLogging({ enabled: false })` in Angular (0.6.0+); `scenarios: { enabled: false }`, and the
+  same for `bi` and `logging`, on the core (0.2.0+). A fixed `false`, or read once at startup like
+  the off switch. RUM still starts and `setUserId` still reaches it. Not the off switch (it stops
+  RUM too) and not the no-op sink (it stops RUM's automatic telemetry instead). In a shell, the
+  host still forwards what fragments send: `references/micro-frontends.md`.
 - **Credentials**: copy `assets/rum-credentials.provider.ts`, point it at the broker endpoint and
   adapt the response check. It returns `null` (RUM off) for a disabled, incomplete or expired
   answer and throws when the request fails, so the library retries — at startup and on refresh —

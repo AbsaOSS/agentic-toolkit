@@ -70,7 +70,10 @@ Find which package the app uses, then check it is wired:
   passes it around another way, use that.
 
 If the package or its wiring is missing, stop and tell the user to run **`ui-watchtower-setup`**
-first. If only `telemetry.schema.ts` is missing, don't stop — create it in Step 6.
+first. If only `telemetry.schema.ts` is missing, don't stop — create it in Step 6. If the wiring
+turns a feature off (`enabled: false` in `withScenarios` / `withBIEvents` / `withLogging`, or the
+core's `scenarios` / `bi` / `logging`), what you add for it records nothing: say so, and ask
+before instrumenting it.
 
 Read what already exists so this pass only adds: the names in `telemetry.schema.ts` (and the prefix
 they share), and their uses — search each name, every injection of `UwtScenarioTelemetryService` /
@@ -222,9 +225,10 @@ proposal tables, so the user sees the proposal without opening the transcript.
   recorded payload's keys must be read with brackets (`payload['error']`), not dots (`payload.error`),
   or the specs fail to compile (TS4111). Run the spec type-check; passing tests don't prove it.
 - **App behaviour never depends on telemetry results.** Where the off switch
-  (`withTelemetryEnabled` in Angular, `enabled: false` on the core) turns telemetry off, scenarios
-  never settle, `settled$` / `onSettled` never fire, `find` / `getActive` find nothing and `query()`
-  resolves `[]`. If the live check shows no debug lines, check that switch first.
+  (`withTelemetryEnabled` in Angular, `enabled: false` on the core) or a feature's
+  `enabled: false` turns telemetry off, scenarios never settle, `settled$` / `onSettled` never
+  fire, `find` / `getActive` find nothing and `query()` resolves `[]`. If the live check shows no
+  debug lines, check those switches first.
 
 ## Out of scope
 
