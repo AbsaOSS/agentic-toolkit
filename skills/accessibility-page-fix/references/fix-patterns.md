@@ -278,10 +278,13 @@ Content that is out of view but still in the DOM is reachable by Tab and screen 
   popup alone with `region` disabled for that scan only, and note it in the test.
 - Rich text editors: Tab often types a tab character, and in lists, quotes and code blocks Tab and Shift+Tab indent
   and outdent instead. In an empty list item that leaves no way out (WCAG 2.1.2). Turn off every key binding that
-  takes Tab through the editor's options, and test both Tab and Shift+Tab from plain text and from an empty list
-  item (four cases). Change only what the trap and the names need: leave the editor's own look (borders, toolbar)
-  as it is and list other style problems in the report. The editable
-  area is usually a plain `contenteditable` element: give it `role="textbox"`, `aria-multiline="true"` and a name
+  takes Tab through the editor's options: list them from the editor's source, with and without Shift, including
+  ones that fire only in one place (after a tab character, in a code block or a table). Test both Tab and
+  Shift+Tab from plain text and from an empty list item (four cases). In the editor, change only the Tab bindings,
+  the names, the swatch size and a visible focus ring. Leave the rest of its styles, keys and behaviour as they
+  are, even where a check flags them (px text, a light label, Space not opening a picker, how an empty editor is
+  validated), and list those in the report as editor issues. The editable area is usually a plain
+  `contenteditable` element: give it `role="textbox"`, `aria-multiline="true"` and a name
   that matches its visible label. Every place that uses the editor must pass that name: a textbox without one is a
   new axe failure. Toolbar dropdowns and their options often have no names, and color swatches are smaller than
   24 px. Add the names once the editor has been created (its "created" callback) and enlarge the swatches with CSS.

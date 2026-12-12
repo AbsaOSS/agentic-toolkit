@@ -29,6 +29,7 @@ Finish every run with a report in this shape. Keep it short and factual; use pla
 - <behaviour users lose, e.g. Tab no longer indents list items in the editor>
 
 ### Visual comparison with the base branch
+Base run from: <worktree or copy>, with the same data, backend and login as your branch: <how>.
 Screenshot heights: <e.g. /projects 1440x1932 in a 900 px viewport; /pricing fits the viewport>. Base compared with
 itself: <result>.
 

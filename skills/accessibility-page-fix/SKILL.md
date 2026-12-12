@@ -188,12 +188,15 @@ perceivability, then polish). For each group:
    code: a listed user with no screenshot is unchecked. `compare` writes overview images (`comparison-N.png`: every
    changed region of every differing pair as base | head | diff, each distinct change once) and `comparison.md`, a
    table with one row per differing pair. Open every overview image, read each pair's `boxes:` and `styles:` lines,
-   and trace each change to a rule in your diff. Fill in every row of the table, at every width you compared (what
-   the diff image shows, the cause, and intended, regression or noise), from what you saw, not with a script, and
-   put the table in the report with the script's `shot … (viewport N px)` lines. Noise is only what also shows when
-   the base is compared with itself, or goes away on a repeat. Fix every regression, small ones included (a popup
-   2 px off is a regression), and compare again. A difference your own change causes is a regression, even where
-   the base layout is already broken: fix it, or list it as not fixed, never as intended.
+   and trace each change to a rule in your diff. When a list ends in `… N more`, run `boxes --viewport` for that
+   pair to see the rest: measure a regression before you change the rule you think causes it. Fill in every row of
+   the table, at every width you compared (what the diff image shows, the cause, and intended, regression or
+   noise), from what you saw, not with a script, and put the table in the report with the script's
+   `shot … (viewport N px)` lines. Noise is only what also shows when the base is compared with itself, or goes
+   away on a repeat. Fix every regression, small ones included (a popup 2 px off is a regression), and compare
+   again. A difference that your change, or the change you were asked to check, causes is a regression, never
+   noise or intended, even where the base layout is already broken. Fix it; list it as not fixed only when no code
+   change can remove it (a browser scroll offset), with its measurement.
 4. Move on only when the group is green.
 
 Rules while fixing:
@@ -257,7 +260,8 @@ Rules while fixing:
 5. Report using [references/report-template.md](references/report-template.md): what was found, what was fixed,
    what remains and why, observations that are not failures, shared code touched, visual changes, behaviour users
    lose, and what you looked for before adding something (existing helpers and services, notifications that already
-   announce themselves). Write down the evidence of each check where you ran it (a command's exit code and error,
+   announce themselves). When the full report is a separate file, the short reply still names the behaviour users
+   lose. Write down the evidence of each check where you ran it (a command's exit code and error,
    the screenshot height, the base compared with itself): a check with no record can't be told from one never run.
 
 Done means: all scans for the page's states pass with no violations, every incomplete is resolved or explained,
