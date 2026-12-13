@@ -195,8 +195,10 @@ perceivability, then polish). For each group:
    `shot … (viewport N px)` lines. Noise is only what also shows when the base is compared with itself, or goes
    away on a repeat. Fix every regression, small ones included (a popup 2 px off is a regression), and compare
    again. A difference that your change, or the change you were asked to check, causes is a regression, never
-   noise or intended, even where the base layout is already broken. Fix it; list it as not fixed only when no code
-   change can remove it (a browser scroll offset), with its measurement.
+   noise or intended, even where the base layout is already broken. Fix it; list it as not fixed only after the
+   fixes you tried failed, with what you tried and its measurement. When a change grew a control for its target
+   size, put its box back and add the hit area with `::before` (pointer targets in
+   [references/fix-patterns.md](references/fix-patterns.md)): a negative margin still shifts the page at narrow widths.
 4. Move on only when the group is green.
 
 Rules while fixing:
