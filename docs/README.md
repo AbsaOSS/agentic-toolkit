@@ -2,16 +2,38 @@
 
 Navigation hub for all guides in this repository. Browse by category below.
 
-## Setup & Repository Guides
+## Contents
 
-| Guide | Description |
-|----|----|
-| [Getting Started](./getting-started.md) | What skills are, how to install them, Copilot CLI usage |
+- [Repository Guides](#repository-guides)
+- [Agent Development Guides](#agent-development-guides)
+- [Tools for Agentic Development](#tools-for-agentic-development)
+- [Skill Guides](#skill-guides)
+  - [Solo Skills (Standalone, No Dependencies)](#solo-skills-standalone-no-dependencies)
+  - [QA And Testing Skills](#qa-and-testing-skills)
+
+## Repository Guides
+
+Fundamental setup, conventions, and troubleshooting for working with skills in this repository.
+
+| Guide                                   | Description                                                                         |
+|-----------------------------------------|-------------------------------------------------------------------------------------|
+| [Getting Started](./getting-started.md) | What skills are, how to install them, Copilot CLI usage                             |
 | [Contributing](../CONTRIBUTING.md)  | Skill folder layout, frontmatter, description writing, body guidelines, PR process |
-| [Skill Testing](./skill-testing.md) | Eval creation, fixtures, regression loops, trigger and description optimization |
+| [Skill Testing](./testing/skill-testing.md) | Eval creation, fixtures, regression loops, trigger and description optimization |
 | [Troubleshooting](./troubleshooting.md) | Setup fixes for install, activation, and proxy issues |
 
+## Agent Development Guides
+
+Core practices for designing, testing, and deploying agent workflows with Copilot.
+
+| Guide                                   | Description                                                                         |
+|-----------------------------------------|-------------------------------------------------------------------------------------|
+| [Responsible Agent Use](./responsible-agent-use.md) | Not burning your Copilot token budget — context, models, agent mode, MCP, plugins, skills, and a must-do checklist |
+| [Agent Testing](./testing/agent-testing.md) | Eval creation and body quality testing for `.agent.md` files — agents are invoked by @-mention, not auto-triggered |
+
 ## Tools for Agentic Development
+
+CLI-based agents and dashboards for terminal-driven coding and cost tracking.
 
 | Guide                       | Description                                                        |
 |-----------------------------|--------------------------------------------------------------------|
@@ -22,10 +44,27 @@ Navigation hub for all guides in this repository. Browse by category below.
 
 ## Skill Guides
 
+Task-specific guidance for using individual skills. Start by picking your use case below.
+
+### Solo Skills (Standalone, No Dependencies)
+
 | Guide | Description |
-|----|----|
-| [PR Review](./pr-review.md)             | How the PR review skill works, what sections it applies, and how to trigger it     |
-| [Token Saving](./token-saving.md)       | Keeping AI responses concise — how the token-saving skill works and when it applies |
+|---|---|
+| [Token Saving](./guides/token-saving.md) | Keeping AI responses concise — how the token-saving skill works and when it applies |
+| [PR Review](./guides/pr-review.md) | How the PR review skill works, what sections it applies, and how to trigger it |
+| [Create Repository](./create-repository.md) | Creating a new AbsaOSS/absa-group repo from the template with standard guardrails |
+
+### QA And Testing Skills
+
+| Guide | Description |
+|---|---|
+| [Accessibility Infra Setup](./guides/accessibility-infra-setup.md) | Bootstrap Playwright + axe-core a11y infrastructure in an Angular app (WCAG 2.2 AA) — config, shared fixture, one example scan, npm scripts, docs |
+| [TDD Workflow](./guides/tdd-workflow.md) | Test-driven development with: specification, confirmation gates, and vertical-sliced implementation |
+| [Unit Test Standards](./guides/test-unit-standards.md) | Reference for unit test standards across isolation, scope, naming, assertions, coverage, fixtures |
+| [Unit Test Writer](./guides/test-unit-write.md) | Generate complete unit tests from scratch following language-specific standards |
+| [Unit Test Reviewer](./guides/test-unit-review.md) | Systematically audit unit tests and report findings by severity |
+| [Test Data Management](./guides/test-data-management.md) | How the test-data-management skill works, what it covers, and when it fires |
+| [Test Mocking Patterns](./guides/test-mocking-patterns.md) | Double selection, patching strategies, cleanup, and language-specific guidance |
 
 > **Keep this index up to date.** When you add a new guide, add a row to the appropriate table above.
 

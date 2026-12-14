@@ -38,7 +38,7 @@ skills/
 | `scripts/`    | Deterministic or repetitive logic better run as code than described in prose (e.g. a validation script, a formatter, a data transformer) |
 | `references/` | Domain docs, API specs, decision tables, or anything too large to keep in `SKILL.md` without exceeding 500 lines                         |
 | `assets/`     | Template files, example inputs/outputs, icons — anything the skill produces or consumes                                                  |
-| `evals/`      | Test prompts and assertions to verify skill behavior and trigger accuracy. See [skill-testing.md](./docs/skill-testing.md)               |
+| `evals/`      | Test prompts and assertions to verify skill behavior and trigger accuracy. See [skill-testing.md](./docs/testing/skill-testing.md)               |
 
 ---
 
@@ -177,6 +177,13 @@ should be run") — it is clearer and easier for the agent to follow.
 
 If every test run of your skill independently writes the same helper script (a formatter, a validator, a transformer), bundle it in `scripts/` and reference it from `SKILL.md`. This saves every future invocation from reinventing the wheel.
 
+**No CI runs script tests today.** The workflow that discovered and ran `skills/**/test_*.py` was removed once the
+last tested script left the repository, so a `test_*.py` you add now will never run in CI. If you bundle a script
+worth testing, restore that workflow in the same PR — otherwise the tests pass locally and nothing enforces them
+afterwards.
+
+**Benefits:** Single source of truth, prevents drift, easier maintenance, each skill remains independently deployable.
+
 ### Format conventions
 
 - Use `##` and `###` headings to structure the body
@@ -201,7 +208,7 @@ If every test run of your skill independently writes the same helper script (a f
 Before proposing a PR, verify that your skill activates correctly and produces good output. The full testing
 methodology — eval creation, fixture management, with/without comparisons, trigger testing, and description
 optimization using the Anthropic [`skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator)
-skill — is covered in **[docs/skill-testing.md](./docs/skill-testing.md)**.
+skill — is covered in **[docs/testing/skill-testing.md](./docs/testing/skill-testing.md)**.
 
 ---
 
