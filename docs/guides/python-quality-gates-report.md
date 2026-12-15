@@ -36,14 +36,18 @@ Terminal output is fixed:
 | Test runner | Mandatory | pytest, unittest |
 | Coverage | Mandatory | pytest-cov, coverage |
 | Security | Recommended | ruff (`S` rules), bandit |
-| Dependency audit | Recommended | pip-audit |
+| Dependency audit | Recommended | uv audit, pip-audit |
 | Complexity | Recommended | ruff (`C90` rules), radon |
 
 Statuses: `PRESENT`, `MISSING`, `OVERLAP` (several tools in one gate), `EXTERNAL` (CI calls a reusable workflow from another repository that may run the gate).
 
+Coverage and Dependency audit never use `OVERLAP`: either audit tool, or both, counts as `PRESENT`. uv installation, configuration, or a lockfile alone does not count; `uv audit` must be invoked.
+
 **Verdict** counts the 5 mandatory gates enforced in CI: all 5 → `COMPLIANT`, 1–4 → `PARTIAL`, 0 → `NON-COMPLIANT`.
 
-**Recommendations** target one consolidated stack: ruff (lint, format, `S`, `C90`), mypy, pytest + pytest-cov (threshold, default 80%), pip-audit. Legacy tools (black, flake8, pylint, bandit, radon, unittest) get a migration hint.
+**Recommendations** target ruff (lint, format, `S`, `C90`), mypy, pytest + pytest-cov (threshold, default 80%), and dependency scanning with `pip-audit` or `uv audit` equally. Missing local or CI audit coverage reuses an existing auditor; neither option triggers migration advice. Legacy tools (black, flake8, pylint, bandit, radon, unittest) get a migration hint.
+
+`uv audit` is a uv subcommand, not a separate dev dependency. Projects already using it need a uv version that supports it; using pip-audit does not require adopting uv. The [uv audit implementation](https://github.com/astral-sh/uv/blob/main/crates/uv-project-commands/src/audit.rs) currently marks it experimental; preview flags suppress its warning but are not required to run it. An actual audit requires network access; this reporting skill only inspects its invocation.
 
 ---
 
@@ -55,6 +59,8 @@ Statuses: `PRESENT`, `MISSING`, `OVERLAP` (several tools in one gate), `EXTERNAL
 4. **Summary**: verdict, present, missing, overlaps, numbered recommendations, reviewer notes.
 
 The report is written to `<repo>/python-quality-gates-report.md` and overwritten on every run. Repositories without Python get a short "not applicable" report.
+
+Both report variants retain an optional Make recommendation outside the quality-gates assessment. They do not recommend changing Python dependency managers.
 
 ---
 

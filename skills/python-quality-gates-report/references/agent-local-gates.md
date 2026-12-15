@@ -48,7 +48,7 @@ You verify which **Python quality gate tools the project has locally**: declared
 
 Rules:
 - Exactly 8 gates, in this order.
-- `status`: `PRESENT` (1 tool), `OVERLAP` (2+ tools; never for Type checker, Dependency audit or Coverage), `MISSING` (no tools).
+- `status`: `PRESENT` (1 tool, or multiple for Dependency audit / Coverage), `OVERLAP` (2+ tools; never for Type checker, Dependency audit or Coverage), `MISSING` (no tools).
 - `tools`: palette names only, no duplicates, in the order the draft uses.
 - `evidence`: `path:line` strings relative to the repo root.
 - Do not write any other file. Do not execute any tool; only read files.

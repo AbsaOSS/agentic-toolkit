@@ -56,9 +56,9 @@ GATES = (
 MANDATORY = frozenset(GATES[:5])
 PALETTE = (
     "ruff", "pylint", "flake8", "black", "mypy", "pytest", "unittest",
-    "pytest-cov", "coverage", "bandit", "pip-audit", "radon",
+    "pytest-cov", "coverage", "bandit", "uv audit", "pip-audit", "radon",
 )
-DEPENDENCY_NAMES = frozenset(PALETTE) - {"unittest"}
+DEPENDENCY_NAMES = frozenset(PALETTE) - {"unittest", "uv audit"}
 GATING_TRIGGERS = frozenset({"pull_request", "pull_request_target", "push", "merge_group"})
 # Gates where several palette tools are alternatives; two of them together is an OVERLAP.
 # Coverage is excluded on purpose: pytest-cov is a plugin on top of coverage, not a rival.
@@ -403,6 +403,7 @@ COMMAND_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("pytest-cov", re.compile(r"(?<![\w-])--cov\b")),
     ("coverage", re.compile(r"(?<![\w.-])coverage\s+(?:run|report|xml|html|json|lcov|combine|erase)\b")),
     ("bandit", tool_pattern("bandit")),
+    ("uv audit", re.compile(r"(?<![\w.-])uv\s+audit(?![\w.-])")),
     ("pip-audit", re.compile(r"(?<![\w.-])pip[-_]audit(?![\w-])")),
     ("radon", tool_pattern("radon")),
 )
@@ -886,7 +887,7 @@ def local_facts(root: Path, files: list[Path], pyprojects: dict[str, dict], sour
         "Test runner": [t for t in ("pytest", "unittest") if t in present],
         "Coverage": [t for t in ("pytest-cov", "coverage") if t in present],
         "Security": (["ruff"] if ruff_s else []) + [t for t in ("bandit",) if t in present],
-        "Dependency audit": [t for t in ("pip-audit",) if t in present],
+        "Dependency audit": [t for t in ("uv audit", "pip-audit") if t in present],
         "Complexity": (["ruff"] if ruff_c90 else []) + [t for t in ("radon",) if t in present],
     }
     gates = []
@@ -965,7 +966,8 @@ KEY_GATES = {
     "ruff-check": ("Linter",), "ruff-format": ("Formatter",), "black": ("Formatter",),
     "flake8": ("Linter",), "pylint": ("Linter",), "mypy": ("Type checker",),
     "pytest": ("Test runner",), "unittest": ("Test runner",), "pytest-cov": ("Coverage",),
-    "coverage": ("Coverage",), "bandit": ("Security",), "pip-audit": ("Dependency audit",),
+    "coverage": ("Coverage",), "bandit": ("Security",),
+    "uv audit": ("Dependency audit",), "pip-audit": ("Dependency audit",),
     "radon": ("Complexity",),
 }
 

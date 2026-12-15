@@ -1,7 +1,7 @@
 # Python Quality Gates Report: {{REPO}}
 
-> **Workflow recommendations (outside the quality-gates assessment):**
-> Outside the Python quality gates assessment, we strongly recommend automating quality gates with **Make** and considering **uv** instead of pip for Python dependency management. These are optional workflow recommendations, not quality gates, and do not affect gate statuses or the verdict.
+> **Workflow recommendation (outside the quality-gates assessment):**
+> Outside the Python quality gates assessment, we strongly recommend automating quality gates with **Make**. This is an optional workflow recommendation, not a quality gate, and does not affect gate statuses or the verdict.
 
 | Field | Value |
 |---|---|

@@ -47,7 +47,7 @@ You verify which **Python quality gates are enforced in CI** (GitHub Actions). Y
 
 Rules:
 - Exactly 8 gates, in this order.
-- `status`: `PRESENT` (1 tool), `OVERLAP` (2+ tools; never for Type checker, Dependency audit or Coverage), `MISSING` (no tools), `EXTERNAL` (no tools).
+- `status`: `PRESENT` (1 tool, or multiple for Dependency audit / Coverage), `OVERLAP` (2+ tools; never for Type checker, Dependency audit or Coverage), `MISSING` (no tools), `EXTERNAL` (no tools).
 - `tools`: palette names only (`ruff`, never `ruff-check`), no duplicates.
 - `workflows` and `evidence`: paths relative to the repo root.
 - Do not write any other file. Do not execute any tool; only read files.

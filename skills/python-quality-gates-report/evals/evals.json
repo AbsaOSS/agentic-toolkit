@@ -1,6 +1,6 @@
 {
   "skill_name": "python-quality-gates-report",
-  "setup": "Copy the fixture directory to a temp dir, run `git init`, `git remote add origin git@github.com:example-org/<fixture>.git`, commit everything, then run the prompt from that directory.",
+  "setup": "For each file-backed case, create a fresh temp directory and copy only the paths in that case's files list, stripping evals/files/<fixture>/ and preserving the remaining relative paths, including .github/. Never copy the whole fixture directory: cases can share a fixture with different file subsets. Run `git init`, `git remote add origin git@github.com:example-org/<fixture>.git`, commit everything, then run the prompt from that directory. Cases with no files need no fixture repository.",
   "evals": [
     {
       "id": "happy-path-modern-ruff-stack",
@@ -20,7 +20,9 @@
         "Section 2 and section 3 list all 8 gates as PRESENT; Security and Complexity tools are ruff",
         "Coverage row shows threshold 85%",
         "Verdict is COMPLIANT with 'Mandatory gates enforced in CI: 5/5.'",
-        "Suggestions section says 'No suggestions.'",
+        "Suggestions section says 'No suggestions.'; existing pip-audit coverage does not trigger a migration recommendation",
+        "The target stack note recommends dependency scanning with pip-audit or uv audit equally",
+        "The opening workflow note retains Make as optional and contains no suggestion to replace pip with uv",
         "Report contains no emoji and no <details> blocks",
         "No project file other than the report is created or modified"
       ]
@@ -70,7 +72,7 @@
       "id": "no-ci-workflows",
       "category": "edge-case",
       "prompt": "/python-quality-gates-report",
-      "expected_output": "ruff (Linter, Formatter) and pytest PRESENT locally; everything MISSING in CI; verdict NON-COMPLIANT 0/5; recommendations to run ruff/pytest in CI and set up mypy, coverage, S, pip-audit, C90.",
+      "expected_output": "ruff (Linter, Formatter) and pytest PRESENT locally; everything MISSING in CI; verdict NON-COMPLIANT 0/5; recommendations to run ruff/pytest in CI and set up mypy, coverage, S, dependency scanning, C90.",
       "files": [
         "evals/files/no-ci/pyproject.toml",
         "evals/files/no-ci/src/tool/__init__.py",
@@ -81,7 +83,132 @@
         "Section 3 shows all 8 gates MISSING",
         "Verdict is NON-COMPLIANT with 0/5",
         "Security is not counted as PRESENT (ruff selects only E and F)",
-        "Python versions field mentions requires-python >=3.11"
+        "Python versions field mentions requires-python >=3.11",
+        "Add dependency scanning suggests pip-audit or uv audit equally, with no package-manager migration"
+      ]
+    },
+    {
+      "id": "uv-audit-local-and-ci",
+      "category": "happy-path",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Dependency audit PRESENT with uv audit locally and in CI; no audit setup or migration recommendation; the target-stack note names dependency scanning with pip-audit or uv audit.",
+      "files": [
+        "evals/files/uv-audit/pyproject.toml",
+        "evals/files/uv-audit/app.py",
+        "evals/files/uv-audit/Makefile",
+        "evals/files/uv-audit/.github/workflows/ci.yml"
+      ],
+      "expectations": [
+        "Dependency audit is PRESENT locally with tools uv audit and evidence Makefile:2",
+        "Dependency audit is PRESENT in CI with tools uv audit and evidence .github/workflows/ci.yml:9",
+        "No recommendation to add dependency auditing or declare uv audit as a dev dependency",
+        "The target stack note recommends dependency scanning with pip-audit or uv audit equally",
+        "Verdict remains NON-COMPLIANT 0/5 because audit is recommended, not mandatory"
+      ]
+    },
+    {
+      "id": "both-audits-through-wrapper",
+      "category": "edge-case",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Both uv audit and pip-audit listed for Dependency audit, which is PRESENT locally and in CI through make audit, never OVERLAP.",
+      "files": [
+        "evals/files/both-audits/pyproject.toml",
+        "evals/files/both-audits/app.py",
+        "evals/files/both-audits/Makefile",
+        "evals/files/both-audits/.github/workflows/ci.yml"
+      ],
+      "expectations": [
+        "Dependency audit is PRESENT with both uv audit and pip-audit locally and in CI",
+        "CI evidence resolves through make audit and cites Makefile:2 and Makefile:3, not the install line",
+        "Neither Dependency audit row is OVERLAP",
+        "No recommendation to replace pip-audit or remove either audit tool"
+      ]
+    },
+    {
+      "id": "uv-setup-is-not-project-audit",
+      "category": "negative",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Dependency audit MISSING locally and in CI despite uv configuration, installation, lockfile, tool audit, and a scheduled-only project audit; recommend dependency scanning with pip-audit or uv audit equally.",
+      "files": [
+        "evals/files/uv-no-audit/pyproject.toml",
+        "evals/files/uv-no-audit/app.py",
+        "evals/files/uv-no-audit/uv.lock",
+        "evals/files/uv-no-audit/Makefile",
+        "evals/files/uv-no-audit/.github/workflows/ci.yml",
+        "evals/files/uv-no-audit/.github/workflows/nightly.yml"
+      ],
+      "expectations": [
+        "Dependency audit is MISSING locally and in CI with empty tools lists",
+        "uv dependency, tool.uv, uv.lock, setup-uv, uv sync, uv tool install pip-audit and uv tool audit do not count as project audit usage",
+        "CI evidence identifies the nightly audit as not on pull_request/push",
+        "Recommendations suggest pip-audit or uv audit equally, without recommending a package-manager migration or a fictional uv audit dev dependency"
+      ]
+    },
+    {
+      "id": "uv-audit-local-only",
+      "category": "edge-case",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Dependency audit PRESENT locally and MISSING in CI; recommend running the existing uv audit tooling on pull_request.",
+      "files": [
+        "evals/files/uv-audit/pyproject.toml",
+        "evals/files/uv-audit/app.py",
+        "evals/files/uv-audit/Makefile"
+      ],
+      "expectations": [
+        "Local Dependency audit is PRESENT with uv audit and evidence Makefile:2",
+        "CI Dependency audit is MISSING",
+        "Enforce Dependency audit in CI recommends running the existing uv audit tooling, without suggesting another auditor",
+        "No recommendation to add uv audit as a dev dependency"
+      ]
+    },
+    {
+      "id": "uv-audit-ci-only",
+      "category": "edge-case",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Dependency audit MISSING locally and PRESENT in CI; recommend a local uv audit entry point reusing the uv version used in CI, not an audit-specific dev dependency.",
+      "files": [
+        "evals/files/uv-audit/pyproject.toml",
+        "evals/files/uv-audit/app.py",
+        "evals/files/uv-audit/.github/workflows/ci.yml"
+      ],
+      "expectations": [
+        "Local Dependency audit is MISSING",
+        "CI Dependency audit is PRESENT with uv audit and workflow evidence",
+        "Recommendation is Set up uv audit for local dependency audits and describes a local command entry point reusing the uv version used in CI",
+        "No instruction to declare uv audit or pip-audit as a dev dependency"
+      ]
+    },
+    {
+      "id": "pip-audit-local-only",
+      "category": "regression",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Dependency audit PRESENT locally and MISSING in CI; recommend running the existing pip-audit tooling on pull_request, without setting up uv.",
+      "files": [
+        "evals/files/pip-audit-local-only/pyproject.toml",
+        "evals/files/pip-audit-local-only/app.py"
+      ],
+      "expectations": [
+        "Local Dependency audit is PRESENT with pip-audit",
+        "CI Dependency audit is MISSING",
+        "Enforce Dependency audit in CI recommends pip-audit only, not uv installation or uv audit",
+        "The neutral target-stack note may mention both tools but does not recommend migration"
+      ]
+    },
+    {
+      "id": "pip-audit-ci-only",
+      "category": "regression",
+      "prompt": "/python-quality-gates-report",
+      "expected_output": "Dependency audit MISSING locally and PRESENT in CI; recommend declaring pip-audit locally so local runs match CI, without adopting uv.",
+      "files": [
+        "evals/files/pip-audit-ci-only/pyproject.toml",
+        "evals/files/pip-audit-ci-only/app.py",
+        "evals/files/pip-audit-ci-only/.github/workflows/ci.yml"
+      ],
+      "expectations": [
+        "Local Dependency audit is MISSING",
+        "CI Dependency audit is PRESENT with pip-audit and workflow evidence",
+        "Recommendation is Set up pip-audit for local dependency audits and declares pip-audit as a dev dependency",
+        "No uv installation or auditor migration is suggested"
       ]
     },
     {
@@ -95,7 +222,8 @@
         "evals/files/no-python/src/index.ts"
       ],
       "expectations": [
-        "Report contains only the title, Repository URL, Scan time and 'No Python code detected in this repository.'",
+        "Report contains only the title, optional Make workflow note, Repository URL, Scan time and 'No Python code detected in this repository.'",
+        "The workflow note does not suggest adopting uv or replacing pip",
         "Terminal output omits the 'Running analysers in parallel' line",
         "No subagents are spawned"
       ]

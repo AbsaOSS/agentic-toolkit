@@ -224,10 +224,19 @@ def build_recommendations(local_by: dict, ci_by: dict, threshold: str, externals
         if local_missing and cg["status"] in ("MISSING", "EXTERNAL") and entry:
             items.append((entry["setup"]["title"], entry["setup"]["bullets"]))
         elif local_missing and cg["status"] in IN_PLACE:
-            bullets = [entry["declare"] if entry else catalog["ruff"]["add_dependency"]]
-            items.append((catalog["declare_title"].format(gate=gate, tools=tools_text(cg)), bullets))
+            declare = entry["declare"] if entry else catalog["ruff"]["add_dependency"]
+            if gate == "Dependency audit":
+                if len(cg["tools"]) > 1:
+                    declare = entry["declare_both"]
+                elif "uv audit" not in cg["tools"]:
+                    declare = entry["declare_pip_audit"]
+            title = entry.get("declare_title", catalog["declare_title"]) if entry else catalog["declare_title"]
+            items.append((title.format(gate=gate, tools=tools_text(cg)), [declare]))
         elif ci_missing:
-            items.append((catalog["ci_title"].format(gate=gate), [entry["ci"] if entry else catalog["ruff"]["ci"].format(commands=join_names([f"`{t}`" for t in lg["tools"]]))]))
+            ci = entry["ci"] if entry else catalog["ruff"]["ci"].format(commands=join_names([f"`{t}`" for t in lg["tools"]]))
+            if gate == "Dependency audit":
+                ci = ci.format(commands=" or ".join(f"`{t}`" for t in lg["tools"]))
+            items.append((catalog["ci_title"].format(gate=gate), [ci]))
     if "unittest" in set(local_by["Test runner"]["tools"]) | set(ci_by["Test runner"]["tools"]):
         items.append((catalog["unittest"]["title"], catalog["unittest"]["bullets"]))
     if local_by["Coverage"]["status"] in IN_PLACE:

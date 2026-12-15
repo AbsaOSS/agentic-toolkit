@@ -4,7 +4,7 @@
     "suggestions": "Suggestions (optional)"
   },
   "none": "No suggestions.",
-  "target_note": "_Note: CPS recommended target stack is ruff, mypy, pytest + pytest-cov, pip-audit._",
+  "target_note": "_Note: CPS recommended target stack is ruff, mypy, pytest + pytest-cov, and dependency scanning (pip-audit or uv audit)._",
   "ruff": {
     "add_title": "Add ruff for {capabilities}",
     "consolidate_title": "Consolidate on ruff: replace {tools}",
@@ -62,11 +62,14 @@
     },
     "Dependency audit": {
       "setup": {
-        "title": "Add pip-audit for dependency audit",
-        "bullets": ["Add pip-audit as a dev dependency.", "Run `pip-audit` in CI on `pull_request`."]
+        "title": "Add dependency scanning",
+        "bullets": ["Use `pip-audit` or `uv audit`, choosing whichever fits the project's existing tooling.", "Add the chosen auditor to a local command entry point and run it in CI on `pull_request`."]
       },
-      "declare": "Declare pip-audit as a dev dependency so local runs match CI.",
-      "ci": "Run `pip-audit` in CI on `pull_request`."
+      "declare_title": "Set up {tools} for local dependency audits",
+      "declare": "Add `uv audit` to a local command entry point, reusing the uv version used in CI; no audit-specific dev dependency is needed.",
+      "declare_pip_audit": "Declare pip-audit as a dev dependency so local runs match CI.",
+      "declare_both": "Set up a local audit command using either `pip-audit` or `uv audit`, matching an auditor already used in CI; keep the existing CI tools.",
+      "ci": "Run {commands} in CI on `pull_request`, reusing the project's existing audit tooling."
     }
   },
   "declare_title": "Declare {gate} tooling in the project ({tools})",
