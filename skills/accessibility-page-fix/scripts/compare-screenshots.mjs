@@ -32,10 +32,11 @@ import { loadPlaywright, openPage, parseArgs } from './_shared.mjs';
 const { positional, flags } = parseArgs(process.argv.slice(2), { viewport: '1440x900', viewports: '' });
 const [mode, ...rest] = positional;
 const MAX_HEIGHT = 12000;
-// File names stay short and unique even when the clicks are long: a readable prefix plus a hash of the whole entry
+// A readable prefix plus a hash of the whole entry: names stay short, and two entries never share a file even when
+// their readable parts match (`/a/b` and `/a-b`, `#export` and `.export`)
 const slug = text => {
   const readable = text.replace(/^https?:\/\/[^/]+/, '').replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'root';
-  return readable.length <= 60 ? readable : `${readable.slice(0, 50)}-${createHash('sha1').update(text).digest('hex').slice(0, 8)}`;
+  return `${readable.slice(0, 50)}-${createHash('sha1').update(text).digest('hex').slice(0, 8)}`;
 };
 const parseViewport = text => String(text).split('x').map(Number);
 
@@ -385,7 +386,8 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
   for (const entry of entries) {
     const [route, clicks] = entry.split('@@');
     for (const viewport of viewports) {
-      const name = `${slug(entry)}-${viewport[0]}.png`;
+      // Width and height: 1440x900 and 1440x640 are separate captures
+      const name = `${slug(entry)}-${viewport.join('x')}.png`;
       const heights = [];
       for (const side of ['base', 'head']) {
         heights.push(await capture(String(flags[side]).replace(/\/$/, '') + route, path.join(outDir, side, name), viewport, flags, clicks));
@@ -427,7 +429,7 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
     // Screenshots of different sizes get no diff image
     const image = r.status.startsWith('different size') ? '' : path.join('diff', r.name);
     if (image) console.log(`    diff image: ${path.join(outDir, image)}`);
-    rows.push({ name: r.name, cells: [shot.entry, shot.viewport[0], r.status.split('\n')[0], measured.join('<br>'), image || 'none (sizes differ)', '', '', ''] });
+    rows.push({ name: r.name, cells: [shot.entry, shot.viewport.join('x'), r.status.split('\n')[0], measured.join('<br>'), image || 'none (sizes differ)', '', '', ''] });
   }
   const different = results.filter(r => r.status !== 'identical');
   console.log(`\n${results.length - different.length} identical, ${different.length} different. Diff images: ${path.join(outDir, 'diff')}`);
@@ -439,7 +441,7 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
     '',
     `${results.length - different.length} of ${results.length} pairs identical. Open the overview images (${files.join(', ') || 'none'}): they show every changed region of every pair, base | head | diff, each distinct change once. Then fill the last three cells of every row, and put the table in the report.`,
     '',
-    '| Page and state | Width | Pixels differ | Measured (boxes, computed style) | Diff image | What the diff image shows | Cause (rule in the diff) | Intended / regression / noise |',
+    '| Page and state | Viewport | Pixels differ | Measured (boxes, computed style) | Diff image | What the diff image shows | Cause (rule in the diff) | Intended / regression / noise |',
     '|---|---|---|---|---|---|---|---|',
     ...rows.map(row => `| ${row.cells.map(cell => String(cell).replace(/\|/g, '\\|')).join(' | ')} |`),
   ];
