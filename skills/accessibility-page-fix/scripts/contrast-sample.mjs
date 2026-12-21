@@ -32,11 +32,33 @@ const info = await target.evaluate((el, override) => {
   // Let the browser turn any CSS color (oklch(), color-mix(), a name) into RGBA; a regex over the text would read
   // oklch(0.85 0 0) as rgb(0.85, 0, 0) and ignore the alpha of rgba()
   const canvas = document.createElement('canvas').getContext('2d');
-  canvas.fillStyle = override ?? (ph ?? cs).color;
-  canvas.fillRect(0, 0, 1, 1);
-  const [red, green, blue, alpha] = canvas.getImageData(0, 0, 1, 1).data;
-  return { color: [red, green, blue, alpha / 255], fontSize: parseFloat(cs.fontSize), fontWeight: Number(cs.fontWeight) || 400, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
+  const rgba = color => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    return canvas.getImageData(0, 0, 1, 1).data;
+  };
+  const [red, green, blue, alpha] = rgba(override ?? (ph ?? cs).color);
+  // CSS opacity fades the text too, but is not part of its color. Blending by it is exact only when nothing from the
+  // text up to the faded element paints a background: such a background fades too, so the pixels behind it show
+  let opacity = 1;
+  let painted = false;
+  let exact = true;
+  for (let node = el; node; node = node.parentElement || node.getRootNode().host) {
+    const s = getComputedStyle(node);
+    painted ||= rgba(s.backgroundColor)[3] > 0 || s.backgroundImage !== 'none';
+    if (Number(s.opacity) < 1) {
+      opacity *= Number(s.opacity);
+      exact &&= !painted;
+    }
+  }
+  return { color: [red, green, blue, (alpha / 255) * opacity], exact, fontSize: parseFloat(cs.fontSize), fontWeight: Number(cs.fontWeight) || 400, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
 }, flags.color ?? null);
+if (!info.exact) {
+  console.error(`${selector} sits in an element faded by CSS opacity that also has a background; this script can't measure that, check it by hand`);
+  await browser.close();
+  process.exit(2);
+}
 const [textAlpha, textColor] = [info.color[3], info.color.slice(0, 3)];
 // Semi-transparent text shows the background through it: blend it over each background pixel
 const shown = bg => textColor.map((c, i) => c * textAlpha + bg[i] * (1 - textAlpha));
