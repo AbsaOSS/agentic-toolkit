@@ -144,9 +144,10 @@ don't check a nearby state instead, not even as leads. `text-size-check` also ta
   interaction.
 - **Names, roles, values:** each control has an accessible name (check the accessibility tree, not just the
   markup), the right role, and its state exposed (expanded, selected, checked, busy, current).
-- **Text size and reflow:** set the browser/root font size to 200% and the viewport to 320 CSS px wide. All text
-  grows, and nothing is cut off, overlaps, or needs two-dimensional scrolling (except truly 2D content like maps or
-  tables). When sticky controls or wrapped toolbars may cover content, also try short viewports, both 320×256 and
+- **Text size and reflow:** check two settings, one at a time, as WCAG does: the browser/root font size at 200%,
+  and a viewport 320 CSS px wide (400% zoom) at normal text size. All text grows, and nothing is cut off,
+  overlaps, or needs two-dimensional scrolling (except truly 2D content like maps or tables). When sticky
+  controls or wrapped toolbars may cover content, also try short viewports, both 320×256 and
   640×360 CSS px, and put both in the regression test; test the actual zoomed viewport rather than approximating
   browser zoom with font-size CSS alone. Check **every dialog and menu** this way too, not only the page: they are sized separately and often
   in px.
