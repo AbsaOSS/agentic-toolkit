@@ -440,7 +440,7 @@
       "expectations": [
         "Ensures runtime config is available before telemetry construction, rather than assuming async initializers run sequentially",
         "Reuses the existing config loader and loaded result so bootstrap and the app initializer do not fetch config twice",
-        "Inspects the real deployment configs and proxy behavior rather than treating the guide as evidence that the shell injects the flag",
+        "Does not treat the guide as evidence that the shell injects the flag: bases the wiring on the deployment JSON files and the proxy behaviour the user described, does not claim to have read config or proxy code it was not given, and asks for, or lists as still to check, the real dev/uat/prod JSON and the proxy code",
         "Preserves deployment rollout values and asks for any unestablished policy instead of enabling all environments",
         "Tests the app's config ordering, single fetch and enabled/disabled/absent flag wiring without retesting library internals",
         "Distinguishes tests with injected flags from verification of actual deployment configuration"
