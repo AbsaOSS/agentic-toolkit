@@ -232,8 +232,8 @@ name registries, so scenario, step, BI event (and logger) names become compile-c
 the template's `my-app` prefix with the one confirmed in Step 1. Keep only the registries that get
 names, and drop the template's commented-out examples: they guide you and don't belong in the
 app. Setup declares only the names the
-telemetry kept in Step 6 uses — none for a temporary check; `ui-watchtower-integration` adds the
-app's own later.
+telemetry kept in Step 6 uses — none for a temporary check — plus, with a log backend, at least one
+logger name (Step 3); `ui-watchtower-integration` adds the app's own later.
 
 - A name is a **metric dimension**: a typo or an interpolated id silently starts a second metric
   series. Never build a name from data (`` step(`load-${id}`) `` is wrong).
@@ -316,7 +316,8 @@ with the deployment's shell.
 - Test new app-owned startup/configuration logic: correct artifact version, missing/invalid
   metadata, config loaded before telemetry construction, and no telemetry-identity request
   blocking bootstrap. For a required shell readiness contract, cover forwarding enabled and
-  disabled, the app's ready/failure triggers, attempt correlation and cleanup.
+  disabled, delayed startup, the app's ready/failure triggers (a required-data failure included),
+  retry/remount, attempt correlation and cleanup.
 
 ### Step 8 · Validate
 
@@ -359,6 +360,9 @@ ingestion, and source inspection from executed tests.
 
 Report what was wired (path, role, destination, credentials endpoint, log provider, user identity),
 how the setup was confirmed (and, for a temporary check, that it was removed), and any follow-ups.
+State verification in separate parts, each marked checked or not checked, as far as they apply:
+tests with mocked auth, APIs or injected flags; the real deployment configuration (environment
+values, proxies); a test host or the real shell's receiver; ingestion in the telemetry backend.
 With the RUM destination, also report:
 - **Page views:** without route-navigation tracking, RUM records them by itself, one per page load
   and route change, under the URL path (`pageIdFormat: 'PATH'`), ids included (`/customers/42`). If
@@ -376,12 +380,18 @@ With the RUM destination, also report:
 
 With the no-op sink, hand over the switch to RUM as a checklist — it is more than one line: install
 `aws-rum-web` (Step 2, and in Angular the `shimmer` allowance), and replace the no-op sink with the
-RUM sink plus the credentials provider (Step 3); with route-navigation tracking, also give the
-tracker the page views and set `disableAutoPageView: true` (Step 6).
+RUM sink plus the credentials provider, by name (Angular: `provideUwtTelemetryRumSink()` and
+`UWT_RUM_CREDENTIALS_PROVIDER`; core: `UwtRumTelemetrySink` with its `credentialsProvider`, and
+`init()`) (Step 3). Without route-navigation tracking, say that page views need no change: RUM
+records them by itself. With it, also give the tracker the page views and set
+`disableAutoPageView: true` (Step 6).
 End the report with the next step, every time and however short the report is — it is the only way
 the user learns that their own journeys are still unmeasured: **to measure the app's own journeys and interactions, use the
 `ui-watchtower-integration` skill** — it asks what they want to learn, proposes, and implements. For
-a shell, also hand over the fragment contract from `references/micro-frontends.md`.
+a shell, also hand over the fragment contract from `references/micro-frontends.md`. For a fragment,
+tell the user what the shell must provide: `window.__uwtTelemetryChannel`, one id per page load,
+published before the fragment boots. Also say that flags are per realm: the shell's flag is not
+inherited, so rollout is agreed with the shell.
 
 ## Gotchas
 

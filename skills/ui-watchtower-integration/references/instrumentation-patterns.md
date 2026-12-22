@@ -53,7 +53,8 @@ settle wins: a `catch` calling `fail()` followed by a `finally` calling `complet
 failure.
 
 On `complete`, add the one number that says how much happened (rows returned, file size) when the
-screen has one: it tells a fast empty list from a fast full one.
+screen has one: it tells a fast short list from a fast long one. An empty result is `incomplete`,
+not `complete` with 0.
 
 Use a small, consistent set of `reason` strings — they are grouping keys: `'component-destroyed'`,
 `'superseded'`, `'user-cancelled'`, `'no-results'`, `'guard-rejected'`.
