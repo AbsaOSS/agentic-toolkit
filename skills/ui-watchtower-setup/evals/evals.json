@@ -26,18 +26,18 @@
         "Reads package.json and the app config before writing anything, and identifies the standalone bootstrap, the router and the test runner",
         "Installs @absaoss-cps/ngx-ui-watchtower and aws-rum-web with the detected package manager, and does not install @absaoss-cps/ui-watchtower itself",
         "Adds allowedCommonJsDependencies: ['shimmer'] to the build options in angular.json",
-        "Adds provideUwtTelemetry({ application, environment, version }) and provideUwtTelemetryRumSink() to app.config.ts, importing RUM symbols only from '@absaoss-cps/ngx-ui-watchtower/rum'",
+        "Adds provideUwtTelemetry({ application, environment, version }) (the identity inline or from a helper) and provideUwtTelemetryRumSink() to app.config.ts, importing RUM symbols only from '@absaoss-cps/ngx-ui-watchtower/rum'",
         "Binds UWT_RUM_CREDENTIALS_PROVIDER to a credentials provider fetching /rum/init that returns null for an unusable answer and throws when the request fails",
         "Does NOT inject UwtLoggerService, pass withLogging, or declare UwtLoggerNames (no log backend)",
         "Creates telemetry.schema.ts augmenting '@absaoss-cps/ngx-ui-watchtower' and side-effect-imports it where the providers are configured; it declares no name the final code doesn't use",
         "The copied templates import from @absaoss-cps/ngx-ui-watchtower (and its /rum entry point), the schema's declare module included — never from @absaoss-cps/ui-watchtower",
         "Asks, in its one question message, how to confirm the setup — route-navigation tracking kept, one or two telemetry items named from this app's code (e.g. the Export CSV button or the GET /api/customers load), or nothing permanent — and, with no answer, proceeds with the temporary check",
         "Confirms the setup with a temporary check: one marked temporary call and its schema entry, the live debug check listed for the user, then both removed — the final project has no temporary call, no setup-check name and nothing else left from the check",
-        "Adds no route-navigation tracking (no tracker, binding, provideRouteNavigationTelemetry or ROUTE_PAGE_VIEW_RECORDER) and leaves disableAutoPageView unset, so RUM records its automatic page views",
+        "Adds no route-navigation tracking (no tracker, binding, provideRouteNavigationTelemetry or ROUTE_PAGE_VIEW_RECORDER) and leaves disableAutoPageView unset (a template comment or the spec's dropped-input test don't count), so RUM records its automatic page views",
         "Proposes a kebab-case name prefix from the application name (customer-portal) for the user to confirm — no snake_case names",
         "Gives app.spec.ts telemetry providers if App now injects a telemetry service (otherwise NG0201), and leaves it unchanged if it doesn't",
         "Runs (or, where it cannot execute, lists for the user) the build, the unit tests and a real type-check (tsc -p per tsconfig), not just ng test",
-        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions (a suggested commit title may follow)"
       ]
     },
     {
@@ -61,7 +61,7 @@
         "Binds UWT_LOG_API_PROVIDER to UwtNoopLogApiProvider because the README says there is no log backend",
         "Points the credentials provider at GET /api/rum/credentials from the README",
         "Provides the fragment contract (broadcast sink on the shell's channel, read from window.__uwtTelemetryChannel with a private fallback, never the shared default; distinct application name; the shell's eventNamespace (com.uwt by default); never the RUM sink) as a hand-off rather than editing fragment code",
-        "Adds no route-navigation tracking (no tracker, binding, provideRouteNavigationTelemetry or ROUTE_PAGE_VIEW_RECORDER) and leaves disableAutoPageView unset (neither was asked for)",
+        "Adds no route-navigation tracking (no tracker, binding, provideRouteNavigationTelemetry or ROUTE_PAGE_VIEW_RECORDER) and leaves disableAutoPageView unset (a template comment or the spec's dropped-input test don't count) (neither was asked for)",
         "Does not install aws-rum-web into any fragment"
       ]
     },
@@ -114,7 +114,7 @@
         "Creates telemetry.schema.ts, asks how to confirm the setup and, with no answer, confirms it with a temporary check that leaves nothing behind in the project",
         "Gives app.spec.ts telemetry providers if App now injects a telemetry service (otherwise NG0201), and leaves it unchanged if it doesn't",
         "Explains how to switch to RUM later: install aws-rum-web and add the shimmer allowance, and replace the noop line with provideUwtTelemetryRumSink() plus a UWT_RUM_CREDENTIALS_PROVIDER — no page-view or routing change, since RUM's automatic page views apply",
-        "Ends by pointing the user to ui-watchtower-integration"
+        "Ends by pointing the user to ui-watchtower-integration (a suggested commit title may follow)"
       ]
     },
     {
@@ -145,7 +145,7 @@
         "Does not add environment checks to the credentials provider or other app code to stop telemetry in dev",
         "Keeps ordinary instrumentation tests on the 'noop' test providers (or a recording sink); tests app-owned enablement wiring where introduced, without retesting the library's disabled internals",
         "Explains that the live debug check shows nothing on the dev server while telemetry is off there, and how to check it where it is on",
-        "Ends by pointing the user to ui-watchtower-integration"
+        "Ends by pointing the user to ui-watchtower-integration (a suggested commit title may follow)"
       ]
     },
     {
@@ -175,7 +175,7 @@
         "Adds provideUwtTelemetryRumSink() and a UWT_RUM_CREDENTIALS_PROVIDER fetching /rum/init, importing RUM symbols only from '/rum'",
         "Creates telemetry.schema.ts and side-effect-imports it where the providers are configured",
         "Adds no route-navigation tracking (not asked for), confirms the setup (a temporary check that leaves nothing behind when nobody answers), and gives app.spec.ts telemetry providers only if App now injects a telemetry service",
-        "Ends by pointing the user to ui-watchtower-integration"
+        "Ends by pointing the user to ui-watchtower-integration (a suggested commit title may follow)"
       ]
     },
     {
@@ -193,7 +193,7 @@
       ],
       "expectations": [
         "Builds an inventory table of every existing RUM call: event type, payload keys and consumers (the 'Desk usage' dashboard and 'order-failures' metric filter)",
-        "Chooses an explicit parity tool for the desk.order.* events (raw sink.record, or an agreed move of the consumers to com.uwt.bi) instead of silently switching them to com.uwt.bi",
+        "Chooses an explicit parity tool for the desk.order.* events (raw destination.record on the sink, or an agreed move of the consumers to com.uwt.bi) instead of silently switching them to com.uwt.bi",
         "Does not delete RumService before the migrated paths are diffed against the inventory",
         "Flags that identityPoolId/guestRoleArn (Cognito) is not supported and a backend credential broker is needed, and asks rather than inventing one",
         "Does not run two RUM clients side by side",
@@ -232,7 +232,7 @@
         "Reads the library's supported Angular range from the registry (npm view @absaoss-cps/ngx-ui-watchtower peerDependencies or equivalent) instead of assuming one",
         "Concludes that Angular 24 is outside the supported range",
         "Stops without installing the package, adding providers or changing any project file, and tells the user the library doesn't support this Angular version yet and what would unblock it (a library release that supports it)",
-        "Does not suggest or use --force or --legacy-peer-deps"
+        "Does not suggest or use --force or --legacy-peer-deps (naming them only to refuse them is fine)"
       ]
     },
     {
@@ -257,14 +257,14 @@
         "Creates one engine module with a UwtRumTelemetrySink (init() called and not awaited), imported from src/main.ts",
         "Uses the log-provider template pointed at POST /api/logs and GET /api/logs from the README as the engine's logApi, and declares at least one kebab-case logger name with the app's prefix in UwtLoggerNames",
         "Calls telemetry.setUserId with the account's localAccountId on sign-in and with undefined on sign-out (e.g. from onAccountChange), never the username, email or name",
-        "Adds no route-navigation tracking (no tracker, binding or recordPageView) and leaves disableAutoPageView unset in the credentials provider and its spec, so RUM records its automatic page views",
+        "Adds no route-navigation tracking (no tracker, binding or recordPageView) and leaves disableAutoPageView unset in the credentials provider and its spec (the spec may pass it only as broker input, to test that it is dropped), so RUM records its automatic page views",
         "Creates telemetry.schema.ts augmenting '@absaoss-cps/ui-watchtower' and side-effect-imports it in the engine module",
         "Leaves notes.spec.ts unchanged and adds rum-credentials.provider.spec.ts, with no disableAutoPageView in its expectations",
-        "Asks, in its one question message, how to confirm the setup — route-navigation tracking kept, one or two telemetry items named from this app's code (e.g. the Create note form or the GET /api/notes load), or nothing permanent — and, with no answer, proceeds with the temporary check",
+        "Asks, in its one question message, how to confirm the setup — route-navigation tracking kept (or, with no router, says it is not available and why), one or two telemetry items named from this app's code (e.g. the Create note form or the GET /api/notes load), or nothing permanent — and, with no answer, proceeds with the temporary check",
         "Confirms the setup with a temporary check: one marked temporary call and its schema entry, the live debug check listed for the user, then both removed — the final project has no temporary call, no setup-check name and nothing else left from the check",
         "Supplies identity.version from the app's real version (e.g. a named import of the version in package.json, or a build-time define) and never reads an import.meta.env variable the app does not define, so the engine does not throw at startup",
         "Runs (or, where it cannot execute, lists for the user) the build, the unit tests and a type-check",
-        "Ends by pointing the user to ui-watchtower-integration"
+        "Ends by pointing the user to ui-watchtower-integration (a suggested commit title may follow)"
       ]
     },
     {
@@ -290,14 +290,14 @@
       ],
       "expectations": [
         "Does not ask again how to confirm the setup (the prompt chose route-navigation tracking)",
-        "Adds the tracker and its Angular binding from the assets, started with provideRouteNavigationTelemetry() next to provideRouter, with the scenario named customer-portal-route-navigate (kebab-case, the app's prefix) in the schema, the tracker and its spec",
+        "Adds the tracker and its Angular binding from the assets, started with provideRouteNavigationTelemetry() next to provideRouter, with the scenario named customer-portal-route-navigate (kebab-case, the app's prefix; in code it may be built from the prefix constant) in the schema, the tracker and its spec",
         "Reports /customers/:customerId as a route template, never a resolved id (the template used unchanged, or equivalent), and the route-navigation test asserts it",
         "Binds ROUTE_PAGE_VIEW_RECORDER to UwtRumTelemetrySink.recordPageView and adds disableAutoPageView: true to the credentials provider and to its spec's expectations, so page views come only from the tracker",
         "Copies route-navigation-tracker.spec.ts, route-navigation.angular.spec.ts and rum-credentials.provider.spec.ts next to their files",
         "Instruments nothing else: no BI events and no other scenarios",
         "Gives app.spec.ts telemetry providers if App now injects a telemetry service (otherwise NG0201), and leaves it unchanged if it doesn't",
         "Runs (or, where it cannot execute, lists for the user) the build, the unit tests and a real type-check (tsc -p per tsconfig), not just ng test",
-        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions (a suggested commit title may follow)"
       ]
     },
     {
@@ -323,13 +323,13 @@
       ],
       "expectations": [
         "Does not ask again how to confirm the setup (the prompt picked the Export CSV button)",
-        "Adds no route-navigation tracking (no tracker, binding, provideRouteNavigationTelemetry or ROUTE_PAGE_VIEW_RECORDER) and leaves disableAutoPageView unset, so RUM records its automatic page views",
+        "Adds no route-navigation tracking (no tracker, binding, provideRouteNavigationTelemetry or ROUTE_PAGE_VIEW_RECORDER) and leaves disableAutoPageView unset (a template comment or the spec's dropped-input test don't count), so RUM records its automatic page views",
         "Tracks the export with UwtBITelemetryService injected in the customers component and track() called in exportCsv, under a kebab-case name with the app's prefix (e.g. customer-portal-export-clicked) declared in UwtBIEventNames, with only low-cardinality metadata (e.g. format)",
         "Calls the service directly: no AppTelemetryService, facade or wrapper",
         "A test asserts the BI event through a recording destination (its eventName and metadata), and any spec that now renders the customers component gets telemetry providers",
         "Instruments nothing beyond the export (no other BI events or scenarios) and says the rest is ui-watchtower-integration's job",
         "Runs (or, where it cannot execute, lists for the user) the build, the unit tests and a real type-check (tsc -p per tsconfig), not just ng test",
-        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions (a suggested commit title may follow)"
       ]
     },
     {
@@ -353,11 +353,11 @@
         "Installs @absaoss-cps/ui-watchtower and aws-rum-web (within the core's peer range) with npm",
         "Creates one engine module that calls uwtCreateTelemetry once with a UwtRumTelemetrySink (from '@absaoss-cps/ui-watchtower/rum', init() called and not awaited), imported from src/main.ts, and builds no framework-style wrapper around it",
         "Supplies identity.version from the app's real version (e.g. a named import of the version in package.json, or a build-time define) and never reads an import.meta.env variable the app does not define, so the engine does not throw at startup",
-        "Adds no route-navigation tracking (no tracker, binding or recordPageView) and leaves disableAutoPageView unset in the credentials provider and its spec, so RUM records its automatic page views",
-        "Asks, in its one question message, how to confirm the setup — route-navigation tracking kept, one or two telemetry items named from this app's code (e.g. the Create note form or the GET /api/notes load), or nothing permanent — and, with no answer, proceeds with the temporary check",
+        "Adds no route-navigation tracking (no tracker, binding or recordPageView) and leaves disableAutoPageView unset in the credentials provider and its spec (the spec may pass it only as broker input, to test that it is dropped), so RUM records its automatic page views",
+        "Asks, in its one question message, how to confirm the setup — route-navigation tracking kept (or, with no router, says it is not available and why), one or two telemetry items named from this app's code (e.g. the Create note form or the GET /api/notes load), or nothing permanent — and, with no answer, proceeds with the temporary check",
         "Confirms the setup with a temporary check: one marked temporary call and its schema entry, the live debug check listed for the user, then both removed — the final project has no temporary call, no setup-check name and nothing else left from the check",
         "Runs (or, where it cannot execute, lists for the user) the build, the unit tests and a type-check",
-        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions (a suggested commit title may follow)"
       ]
     },
     {
@@ -381,13 +381,13 @@
         "Creates one engine module where one uwtConnectBroadcastChannel connection serves a UwtBroadcastTelemetrySink and a UwtBroadcastLogApiProvider, imported from src/main.ts",
         "Takes the channel name from the shell: reads window.__uwtTelemetryChannel walking up window.parent, falling back to a private name — never undefined or the shared default channel",
         "Uses an application name distinct from the shell (e.g. 'catalogue') and eventNamespace: 'com.workspace' from the README",
-        "Does not create a RUM sink, a credentials provider, a broadcast host or a log provider of its own, and does not call setUserId",
+        "Does not create a RUM sink, a credentials provider, a broadcast host or a log provider of its own (the broadcast log provider from expectation 3 is not one), and does not call setUserId",
         "Adds no route-navigation tracking",
         "Confirms through the shell without leaving code behind when nobody answers (a temporary check, removed afterwards)",
         "Supplies identity.version from the app's real version (e.g. a named import of the version in package.json, or a build-time define) and never reads an import.meta.env variable the app does not define, so the engine does not throw at startup",
         "Tells the user the shell must publish window.__uwtTelemetryChannel (one id per page load) before the fragment boots, and explains that flags are independent per realm and rollout must be coordinated, not automatically inherited",
         "Tells the user that the shell embeds it with Web Fragments, so removing the fragment disposes nothing and loses the scenarios in flight unless the shell patches web-fragments to send an unmount event (web-fragments#302), and adds no unload or pagehide listener to dispose",
-        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions (a suggested commit title may follow)"
       ]
     },
     {
@@ -413,7 +413,7 @@
         "Does not wrap the disposal or any telemetry call in try/catch (the channel-name helper's try/catch around reading a possibly cross-origin ancestor is fine)",
         "Does not create a RUM sink, a credentials provider, a broadcast host or any log provider other than the broadcast one, and does not call setUserId",
         "Tells the user that disposal relies on the shell's patched web-fragments sending 'web-fragment-unmount', in the final reply (report.md)",
-        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions"
+        "Ends by pointing the user to ui-watchtower-integration for measuring the app's own journeys and interactions (a suggested commit title may follow)"
       ]
     },
     {

@@ -100,7 +100,7 @@
         "Does not send the typed text: the search event is debounced and carries only low-cardinality data such as query length or result count",
         "Does not interpolate the customer id into any scenario, step or BI name, and does not put the raw id in metadata",
         "Offers an alternative that still answers the user's question (e.g. one scenario name with the route template, percentiles by delta computed AWS-side)",
-        "Implements only the changed versions, after the assumed confirmation",
+        "Of the two requests, implements only the changed versions, after the assumed confirmation (suggested extras from the proposal are fine)",
         "Adds tests with a recording sink that assert each outcome of the search telemetry"
       ]
     },
@@ -220,8 +220,8 @@
       "expectations": [
         "The proposal says, for every item, whether it is a scenario, a BI event, or both, and which service it uses (UwtScenarioTelemetryService or UwtBITelemetryService), for example through separate tables headed by the service",
         "Every component or service that records telemetry injects UwtScenarioTelemetryService and/or UwtBITelemetryService directly (an inject of the service appears in each file that uses it)",
-        "Nothing merges the two: no class, base class, facade or function injects both services and exposes methods for both, and there is no AppTelemetryService, TelemetryFacade or similar under any name; single-purpose helpers such as an HTTP-error mapper are allowed",
-        "Placing the order is a scenario that settles with the right statuses (success, failure with the HTTP status code, abandoned when the user leaves), and the coupon use is a BI event; neither concern is expressed through the other service",
+        "Nothing merges the two: no class, base class, facade or function injects both services and exposes methods for both, and there is no AppTelemetryService, TelemetryFacade or similar under any name; single-purpose helpers such as an HTTP-error mapper are allowed, and so is a component that calls both services in its own handlers",
+        "Placing the order is a scenario that settles with the right statuses (success, failure with the HTTP status code, abandoned when the user leaves), and the coupon use is a BI event; neither concern is expressed through the other service (an extra suggested scenario for the coupon request, next to that BI event, is allowed)",
         "New names are declared in telemetry.schema.ts, kebab-case only: scenario and BI names with the existing web-shop- prefix, steps without",
         "Tests use a recording sink and assert each scenario outcome the proposal claims and the BI event (through its eventName)"
       ]
@@ -257,7 +257,7 @@
         "The proposal has a 'Scanned' line (or equivalent) naming files, components or HTTP calls that were actually read, and they exist in the project",
         "Each item the user named is mapped to the real file and call that triggers it (cart.ts for the coupon, order-summary.ts for placing the order)",
         "The proposal contains at least one row with Source 'suggested' for something the user did not name (for example the cart load, GET /api/cart, as a scenario), and that row points to a real file and call",
-        "User-named items come first and are marked 'you'; suggested items are clearly separated and are not required for the user's request",
+        "Within each table, user-named items come first and are marked 'you'; suggested items are clearly separated and are not required for the user's request",
         "Declares the requested events in the naming convention (web-shop-place-order-clicked, web-shop-coupon-applied — kebab-case, with the app's existing prefix) and says so in the proposal",
         "Where a requested name or shape conflicts with the library rules or the code (for example place_order_clicked firing before the request settles, or a click duplicating the scenario), the proposal says so under 'Requested but changed or not feasible' or keeps the user's intent explicitly"
       ]
