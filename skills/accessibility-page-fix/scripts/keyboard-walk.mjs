@@ -133,7 +133,7 @@ for (let i = 0; i < Number(flags.max); i++) {
 }
 // Heuristic: elements that look clickable (pointer cursor or an onclick attribute) but are not, and are not inside,
 // something the keyboard can reach. These are the classic "div with a click handler" problem.
-const unreachable = await page.evaluate(() => {
+const findUnreachable = () => {
   const focusable = 'a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"]),[role=button],[role=link],[role=menuitem],[role=tab],[contenteditable=true]';
   const allElements = [];
   const walk = root => {
@@ -166,7 +166,14 @@ const unreachable = await page.evaluate(() => {
     out.push(`${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/)[0] : ''} "${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)}"`);
   }
   return out.slice(0, 20);
-});
+};
+const unreachable = [];
+for (const frame of page.frames()) {
+  // The page inside a hidden or inert iframe can't tell that it is, so check the iframe itself
+  const iframe = frame.parentFrame() && (await frame.frameElement());
+  if (iframe && (!(await iframe.isVisible()) || (await iframe.evaluate(el => !!el.closest('[inert]'))))) continue;
+  unreachable.push(...(await frame.evaluate(findUnreachable)));
+}
 for (const item of unreachable) console.log(`ISSUE: looks clickable but is not keyboard-reachable: ${item}`);
 issues += unreachable.length;
 
