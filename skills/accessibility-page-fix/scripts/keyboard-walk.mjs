@@ -16,27 +16,46 @@ if (!positional[0]) {
 }
 const { browser, page } = await openPage(positional[0], flags);
 
-const describe = () =>
-  page.evaluate(() => {
-    const activeElement = root => {
-      let active = root.activeElement;
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-      return active;
-    };
-    const composedParent = el => el.parentElement || el.getRootNode()?.host || null;
-    const el = activeElement(document);
-    if (!el || el === document.body) return { body: true };
-    const r = el.getBoundingClientRect();
+// Tabs pressed on one element before it counts as a trap: a date or time input has a Tab stop per field
+const TRAP_TABS = 10;
+
+/** The focused element, looking into open shadow roots and iframes; null when nothing is focused. */
+async function focusedElement() {
+  let focused = null;
+  for (let frame = page.mainFrame(); frame; frame = await focused.contentFrame()) {
+    const active = await frame.evaluateHandle(() => {
+      let el = document.activeElement;
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+      // <body> means "nothing focused", unless it is itself the editable area of a rich text editor
+      return el === document.body && !el?.isContentEditable ? null : el;
+    });
+    if (!active.asElement()) break;
+    focused = active.asElement();
+  }
+  return focused;
+}
+
+async function describe() {
+  const focused = await focusedElement();
+  if (!focused) return { body: true };
+  const details = await focused.evaluate(el => {
+    const composedParent = node => node.parentElement || node.getRootNode()?.host || null;
     const cs = getComputedStyle(el);
-    const visible = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && cs.visibility !== 'hidden';
     const name = (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-    // A number per element: tag, name and box can match for two elements once the page scrolls
+    // An id per element: tag, name and box can match for two elements once the page scrolls. Random, so that ids
+    // from different iframes don't clash.
     window.__walkIds ??= new Map();
-    if (!window.__walkIds.has(el)) window.__walkIds.set(el, window.__walkIds.size);
+    if (!window.__walkIds.has(el)) window.__walkIds.set(el, Math.random());
     let inert = false;
     for (let node = el; node; node = composedParent(node)) inert ||= node.hasAttribute?.('inert');
-    return { body: false, id: window.__walkIds.get(el), tag: el.tagName.toLowerCase(), role: el.getAttribute('role'), name, visible, inert, defaultRing: cs.outlineStyle === 'auto', box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+    return { id: window.__walkIds.get(el), tag: el.tagName.toLowerCase(), role: el.getAttribute('role'), name, hidden: cs.visibility === 'hidden', inert, defaultRing: cs.outlineStyle === 'auto' };
   });
+  // Relative to the page's viewport, also for an element inside an iframe
+  const r = (await focused.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const viewport = page.viewportSize();
+  const visible = !details.hidden && r.width > 0 && r.height > 0 && r.y + r.height > 0 && r.x + r.width > 0 && r.y < viewport.height && r.x < viewport.width;
+  return { ...details, body: false, focused, visible, box: [r.x, r.y, r.width, r.height].map(Math.round) };
+}
 
 /** Screenshot of the area around the focused element, as a flat pixel array. */
 async function pixelsAround(box) {
@@ -57,12 +76,7 @@ async function pixelsAround(box) {
 }
 
 /** Counts pixels that change around the element when it loses focus; few or none means no visible focus indicator. */
-async function focusIndicatorPixels(box) {
-  const focused = await page.evaluateHandle(() => {
-    let active = document.activeElement;
-    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    return active;
-  });
+async function focusIndicatorPixels({ focused, box }) {
   const withFocus = await pixelsAround(box);
   await focused.evaluate(el => el.blur());
   const without = await pixelsAround(box);
@@ -81,10 +95,15 @@ else await page.mouse.click(2, 2);
 const stops = [];
 let issues = 0;
 for (let i = 0; i < Number(flags.max); i++) {
-  await page.keyboard.press('Tab');
-  const stop = await describe();
+  let stop;
+  let tabs = 0;
+  do {
+    await page.keyboard.press('Tab');
+    stop = await describe();
+    tabs++;
+  } while (!stop.body && stops.at(-1) === stop.id && tabs < TRAP_TABS);
   // Tab left focus where it was (an editor that inserts a tab character, a widget that swallows Tab)
-  if (!stop.body && stops.length && stops.at(-1) === stop.id) {
+  if (!stop.body && stops.at(-1) === stop.id) {
     console.log(`${String(i + 1).padStart(2)}. ISSUE: KEYBOARD TRAP, Tab does not move focus out of this ${stop.tag}`);
     issues++;
     break;
@@ -103,7 +122,7 @@ for (let i = 0; i < Number(flags.max); i++) {
     // `outline-style: auto` is the browser's own ring: visible, but not the design system's (unstyled control)
     if (stop.defaultRing) problems.push("BROWSER DEFAULT FOCUS RING, not the design system's");
     if (!flags['no-visual'] && stop.visible) {
-      const changed = await focusIndicatorPixels(stop.box);
+      const changed = await focusIndicatorPixels(stop);
       if (changed < 20) problems.push(`NO VISIBLE FOCUS INDICATOR (${changed}px changed)`);
     }
     issues += problems.length ? 1 : 0;
