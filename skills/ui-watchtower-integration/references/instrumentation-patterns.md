@@ -31,7 +31,8 @@ behaviour. Import types such as `UwtScenarioOutcome` from the package the app us
 **Scenario, BI, or both.** Ask what question the telemetry answers: "did it work and how long did it
 take" is a scenario; "did it happen, and how often" is a BI event. A click inside a journey is both —
 the scenario for the journey, a BI event for the click, linked with `{ scenarioId: scenario.id }`.
-Each call site uses only the API(s) it needs — in Angular it injects only that service — and there
+When the user asked for the click event, say in the proposal that it fires before the outcome is
+known and counts clicks, not completed actions — the scenario carries the outcome. Each call site uses only the API(s) it needs — in Angular it injects only that service — and there
 is no shared telemetry service or wrapper between them.
 
 Skip: anything that fires continuously (scroll, mousemove, per-keystroke), purely decorative UI,
@@ -80,6 +81,9 @@ function safeHttpFailure(error: unknown): UwtScenarioOutcome {
   return http ? { error: safe, statusCode: status } : { error: safe };
 }
 ```
+
+`statusCode` is typed `string | number`: to branch on the status (e.g. a 4xx as `incomplete`), read
+`status` from the raw error before mapping it, not from the helper's result.
 
 `fetch` doesn't reject on an HTTP error status: where the app calls it directly, check
 `response.ok` and settle with `fail({ error: new Error('HTTP request failed'), statusCode:
@@ -271,7 +275,10 @@ function disposeNotesView(): void {
 - Debounce high-frequency sources (search boxes, sliders) before `track()` or before starting a
   scenario — e.g. RxJS `debounceTime(400)` or a timer; one per settled input, never one per
   keystroke. Repeated identical clicks within 400 ms are already collapsed by the library.
-- Call `track()` directly where the action happens (the event handler); don't route it through an
+  Debounce the telemetry, not the app: don't add a debounce or cancellation to the app's own
+  requests just to instrument them — that changes behaviour; propose it as a separate change.
+- Call `track()` directly where the action happens — the UI event handler (the submit or click
+  handler), not a data or API function it calls; don't route it through an
   app telemetry service or wrapper module, and don't merge it with the
   scenario API. If a function of yours takes an event name, type that parameter `UwtBIEventName`.
 

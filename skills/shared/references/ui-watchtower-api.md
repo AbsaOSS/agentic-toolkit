@@ -441,6 +441,8 @@ const telemetry = uwtCreateTelemetry({
 //   expect.objectContaining({ eventType: 'com.uwt.scenario',
 //     payload: expect.objectContaining({ scenarioName: 'my-app-customers-load', status: 'success' }) })
 // ]);
+// `reason`, `statusCode`, `message` and `metadata` sit at the top level of `payload`, next to
+// `scenarioName` and `status`; a failure also carries the normalized `error`.
 ```
 
 **Code that imports the app's engine module** (`src/telemetry/telemetry.ts`) gets a test engine
