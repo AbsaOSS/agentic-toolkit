@@ -181,14 +181,18 @@ function boxChanges(base, head) {
   return { changed, compared, baseCount: Object.keys(base).length, headCount: Object.keys(head).length };
 }
 
-/** Compares two folders of PNGs by name; returns one result per file and writes diff images when `outDir` is set. */
-async function diffFolders(beforeDir, afterDir, outDir) {
+/**
+ * Compares two folders of PNGs by name; returns one result per file and writes diff images when `outDir` is set.
+ * `names` limits it to those files, so screenshots left by an earlier run are not reported again.
+ */
+async function diffFolders(beforeDir, afterDir, outDir, names) {
+  const listed = dir => fs.readdirSync(dir).filter(f => f.endsWith('.png') && (!names || names.includes(f)));
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const results = [];
   if (outDir) fs.mkdirSync(outDir, { recursive: true });
-  for (const name of fs.readdirSync(beforeDir).filter(f => f.endsWith('.png'))) {
+  for (const name of listed(beforeDir)) {
     const after = path.join(afterDir, name);
     if (!fs.existsSync(after)) {
       results.push({ name, status: `missing in ${afterDir}` });
@@ -275,7 +279,7 @@ async function diffFolders(beforeDir, afterDir, outDir) {
     }
   }
   // A screenshot taken only on the "after" side was never compared
-  for (const name of fs.readdirSync(afterDir).filter(f => f.endsWith('.png') && !fs.existsSync(path.join(beforeDir, f)))) {
+  for (const name of listed(afterDir).filter(f => !fs.existsSync(path.join(beforeDir, f)))) {
     results.push({ name, status: `missing in ${beforeDir}` });
   }
   await browser.close();
@@ -398,7 +402,7 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
       console.log(`shot ${name}: base ${fits[0]}, head ${fits[1]} (viewport ${viewport[1]} px)`);
     }
   }
-  const results = await diffFolders(path.join(outDir, 'base'), path.join(outDir, 'head'), path.join(outDir, 'diff'));
+  const results = await diffFolders(path.join(outDir, 'base'), path.join(outDir, 'head'), path.join(outDir, 'diff'), Object.keys(shots));
   console.log();
   const rows = [];
   for (const r of results) {

@@ -44,8 +44,9 @@ const info = await target.evaluate((el, override) => {
   let opacity = 1;
   let painted = false;
   let exact = true;
-  for (let node = el; node; node = node.parentElement || node.getRootNode().host) {
-    const s = getComputedStyle(node);
+  const styles = ph ? [ph] : [];
+  for (let node = el; node; node = node.parentElement || node.getRootNode().host) styles.push(getComputedStyle(node));
+  for (const s of styles) {
     painted ||= rgba(s.backgroundColor)[3] > 0 || s.backgroundImage !== 'none';
     if (Number(s.opacity) < 1) {
       opacity *= Number(s.opacity);
@@ -64,24 +65,15 @@ const [textAlpha, textColor] = [info.color[3], info.color.slice(0, 3)];
 const shown = bg => textColor.map((c, i) => c * textAlpha + bg[i] * (1 - textAlpha));
 
 // Make the element's text invisible (also placeholder and child text) but keep its own background, then sample.
-await page.evaluate(selector => {
-  const roots = [document];
-  const walk = root => {
-    for (const el of root.querySelectorAll('*')) {
-      if (el.shadowRoot) {
-        roots.push(el.shadowRoot);
-        walk(el.shadowRoot);
-      }
-    }
-  };
-  walk(document);
-  const css = `${selector}, ${selector} *, ${selector}::placeholder { color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important; }`;
-  for (const root of roots) {
-    const style = document.createElement('style');
-    style.textContent = css;
-    (root instanceof Document ? root.head : root).appendChild(style);
-  }
-}, selector);
+// Mark the element itself: the locator reaches into shadow roots, but a CSS rule can't match `x-a p` across one.
+await target.evaluate(el => {
+  el.setAttribute('data-contrast-sample', '');
+  const mark = '[data-contrast-sample]';
+  const style = document.createElement('style');
+  style.textContent = `${mark}, ${mark} *, ${mark}::placeholder { color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important; }`;
+  const root = el.getRootNode();
+  (root instanceof Document ? root.head : root).appendChild(style);
+});
 const inset = Number(flags.inset);
 const clip = { x: info.box.x + inset, y: info.box.y + inset, width: Math.max(2, info.box.width - inset * 2), height: Math.max(2, info.box.height - inset * 2) };
 const png = await page.screenshot({ clip });

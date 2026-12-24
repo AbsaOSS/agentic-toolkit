@@ -30,9 +30,12 @@ const describe = () =>
     const cs = getComputedStyle(el);
     const visible = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && cs.visibility !== 'hidden';
     const name = (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    // A number per element: tag, name and box can match for two elements once the page scrolls
+    window.__walkIds ??= new Map();
+    if (!window.__walkIds.has(el)) window.__walkIds.set(el, window.__walkIds.size);
     let inert = false;
     for (let node = el; node; node = composedParent(node)) inert ||= node.hasAttribute?.('inert');
-    return { body: false, tag: el.tagName.toLowerCase(), role: el.getAttribute('role'), name, visible, inert, defaultRing: cs.outlineStyle === 'auto', box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+    return { body: false, id: window.__walkIds.get(el), tag: el.tagName.toLowerCase(), role: el.getAttribute('role'), name, visible, inert, defaultRing: cs.outlineStyle === 'auto', box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
   });
 
 /** Screenshot of the area around the focused element, as a flat pixel array. */
@@ -80,15 +83,14 @@ let issues = 0;
 for (let i = 0; i < Number(flags.max); i++) {
   await page.keyboard.press('Tab');
   const stop = await describe();
-  const key = JSON.stringify([stop.tag, stop.name, stop.box]);
-  if (stops.length && stops[0].key === key) {
-    console.log(`-- wrapped around after ${stops.length} stops`);
-    break;
-  }
   // Tab left focus where it was (an editor that inserts a tab character, a widget that swallows Tab)
-  if (!stop.body && stops.length && stops.at(-1).place === JSON.stringify([stop.tag, stop.box])) {
+  if (!stop.body && stops.length && stops.at(-1) === stop.id) {
     console.log(`${String(i + 1).padStart(2)}. ISSUE: KEYBOARD TRAP, Tab does not move focus out of this ${stop.tag}`);
     issues++;
+    break;
+  }
+  if (stops.length && stops[0] === stop.id) {
+    console.log(`-- wrapped around after ${stops.length} stops`);
     break;
   }
   let line;
@@ -107,7 +109,7 @@ for (let i = 0; i < Number(flags.max); i++) {
     issues += problems.length ? 1 : 0;
     line = `${String(i + 1).padStart(2)}. ${stop.tag}${stop.role ? `[role=${stop.role}]` : ''} "${stop.name}" ${stop.box.join('x')}${problems.length ? '  ISSUE: ' + problems.join(', ') : ''}`;
   }
-  stops.push({ key, place: JSON.stringify([stop.tag, stop.box]) });
+  stops.push(stop.id);
   console.log(line);
 }
 // Heuristic: elements that look clickable (pointer cursor or an onclick attribute) but are not, and are not inside,
