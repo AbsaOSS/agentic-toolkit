@@ -23,6 +23,7 @@ import {
 
 // The app's name prefix from telemetry.schema.ts. Change it here when the app's prefix is not `my-app`.
 const APP_PREFIX = 'my-app';
+// The `:id` routes in this file are its own test data: don't rename them. The app's routes go in the last test.
 const events: { eventType: string; payload: Record<string, unknown> }[] = [];
 const pageViews: string[] = [];
 
@@ -378,4 +379,19 @@ describe('RouteNavigationTelemetryService', () => {
       app.destroy();
     }
   });
+
+  // The app's own routes: import the app's `routes`, pass them to `resetConfig`, and add one row
+  // per real `:param` route.
+  it.each([['/customers/cust-SECRET-7', '/customers/:customerId']])(
+    'reports the app route %s as its template, never the id',
+    async (url, template) => {
+      router.resetConfig([{ path: 'customers/:customerId', component: Page }]);
+      await router.navigateByUrl(url);
+      expect(scenarios()).toEqual([
+        expect.objectContaining({ status: 'success', route: template })
+      ]);
+      expect(pageViews).toEqual([template]);
+      expect(JSON.stringify(events)).not.toContain('SECRET');
+    }
+  );
 });

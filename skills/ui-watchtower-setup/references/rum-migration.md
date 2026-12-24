@@ -12,8 +12,11 @@ extended metrics, Logs Insights queries, dashboards — so a naive "delete RumSe
 rg -n "recordEvent|recordError|recordPageView|dispatch|pinUserId|addSessionAttributes|new AwsRum" src/
 ```
 
-Build this table and keep it in the PR description. The payload column matters — the event type
-alone is not parity:
+Build this table and copy it into your report and the PR description, with all six columns, even
+when the migration is blocked. The payload column matters — the event type alone is not parity:
+write the keys the old code sends, and show a privacy fix as old → new (`query` → `queryLength`).
+Fill in the consumers for every row: the ones that comments or docs name, "probably" when you match
+them by name only, or "unknown — ask":
 
 | Call site | AWS API | Event type | Payload keys | Consumers (dashboard, metric, query) | Parity tool (§2) |
 |-----------|---------|------------|--------------|--------------------------------------|------------------|
@@ -22,10 +25,31 @@ alone is not parity:
 Also note how the existing code obtains credentials (Cognito identity pool vs a backend broker), how
 it handles sign-in/sign-out, and whether it records page views manually.
 
-**Fix live privacy leaks now, even if the migration is blocked.** Raw search text, an email as user
-id, page ids with query strings: fix them in the old code right away (debounce and send
-`queryLength`, an opaque id, strip query strings), mark the rows, and tell the dashboard owners.
-Parity never outranks personal data.
+**Fix live privacy leaks now, even if the migration is blocked.** Fix every one you find in the old
+code right away:
+
+- Raw search text → two changes: send `queryLength` instead, **and** debounce the event, so one
+  search sends one event and not one per keystroke. Debounce the telemetry, not the app's search.
+- An email as user id → an opaque id. Never empty the method, even when you don't know the id yet:
+  let only a UUID through, so it works as soon as the callers pass one:
+
+  ```ts
+  const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  setUser(userId: string | undefined): void {
+    if (userId && UUID.test(userId)) {
+      this.rum?.addSessionAttributes({ user: userId }); // the old call, with its old key
+    }
+  }
+  ```
+
+  Ask which UUID the callers should pass, plan `setUserId(opaqueId)` for the cutover, and say in the
+  report, as its own sentence, that emails must never be sent.
+- Page ids with query strings → strip the query string.
+- A raw error message → the error's name or code.
+
+Mark the rows, and tell the dashboard owners — a metric filter that reads the old field needs
+updating. Parity never outranks personal data.
 Put each comment on its own line above the code it explains, and re-read every line you edited in
 the old service when you are done: you cannot compile here, and a trailing `// …` before a closing
 `);` silently swallows the bracket and breaks the only page-view path.

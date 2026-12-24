@@ -189,10 +189,100 @@ import { ROUTE_PAGE_VIEW_RECORDER } from './telemetry/route-navigation.angular';
 - With route-navigation tracking, the binding's spec, `route-navigation.angular.spec.ts`, runs the
   real Router in TestBed with a recording sink and its own route table — add the app's own route
   shapes.
+- `ng test` builds with the `development` configuration by default, so its `fileReplacements` apply
+  in specs: importing `environment.ts` gives the development values. Pass the flag's values into the
+  spec; never assert a deployed environment's value there.
+- An off switch: copy this spec. It uses the app's own `appConfig`, so it fails when the flag wiring is
+  removed. Never build `provideUwtTelemetry(...)` again in this spec, not even as a placeholder: that
+  tests the library. If you can't see the app's files, import the config under its usual name and
+  state the assumption. For a build-time flag, test the app's own function that takes the flag and
+  returns the providers.
+
+  ```ts
+  // app.config.spec.ts
+  import { TestBed } from '@angular/core/testing';
+  import { UWT_TELEMETRY_ENABLED } from '@absaoss-cps/ngx-ui-watchtower';
+  import { appConfig } from './app.config';
+
+  it.each([
+    ['on', true, true],
+    ['off', false, false],
+    ['absent', undefined, false] // the app's rule for a missing flag
+  ])('flag %s reaches telemetry', (_label, flag, expected) => {
+    TestBed.configureTestingModule({ providers: appConfig.providers });
+    setFlag(flag); // yours: set it where the app reads it, and clear it after each test
+    expect(TestBed.inject(UWT_TELEMETRY_ENABLED)).toBe(expected);
+  });
+  ```
+- The injected `UWT_TELEMETRY_IDENTITY` also has the library's defaults (`eventNamespace`): compare
+  it with `toMatchObject`, not `toEqual`.
+- A missing version passed as `undefined` to a function with a default parameter gets the default,
+  not "missing": test that case with `''`.
+- New startup logic (SKILL.md Step 7): copy this spec of the real entry path. Always keep the three
+  flag rows; if you don't know how the app reads its flag, state your assumption and write them anyway:
+
+  ```ts
+  // start.spec.ts — main.ts only calls start()
+  import { bootstrapApplication } from '@angular/platform-browser';
+  import { start } from './start';
+
+  vi.mock('@angular/platform-browser', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@angular/platform-browser')>()),
+    bootstrapApplication: vi.fn().mockResolvedValue({})
+  }));
+
+  describe('start', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.mocked(bootstrapApplication).mockClear();
+    });
+
+    it.each([
+      ['on', true],
+      ['off', false],
+      ['absent', undefined]
+    ])('bootstraps without an identity request, flag %s', async (_label, flag) => {
+      const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined)); // never resolves
+      vi.stubGlobal('fetch', fetchSpy);
+      await start(flag); // or set the flag where the app reads it, then call start()
+      expect(bootstrapApplication).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  });
+  ```
+
+  `ng test` rejects `vi.mock` of a relative path, and the whole spec file then fails: mock only
+  packages, and control the app's own modules through `fetch`. When `start()` awaits a config
+  loader, use this test in place of the one above:
+
+  ```ts
+  it.each([
+    ['on', { TELEMETRY_ENABLED: true }],
+    ['off', { TELEMETRY_ENABLED: false }],
+    ['absent', {}]
+  ])('bootstraps only after the config has loaded, flag %s', async (_label, config) => {
+    vi.resetModules(); // the loader may cache its result
+    let respond!: (response: Response) => void;
+    const fetchSpy = vi.fn((_url: string) => new Promise<Response>((resolve) => (respond = resolve)));
+    vi.stubGlobal('fetch', fetchSpy);
+    const { start } = await import('./start'); // replaces the static import
+    const started = start();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(bootstrapApplication).not.toHaveBeenCalled();
+    respond(new Response(JSON.stringify(config)));
+    await started;
+    expect(bootstrapApplication).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls).toEqual([['/assets/env.json']]); // loaded once, no identity request
+  });
+  ```
 
 ## Step 8 · Validate — specifics
 
 - Build with the server build too when SSR is on.
+- When an outer build (Maven, CI) puts the version into the artifact, put this in the report, ran or
+  not: "Run the real packaging (e.g. `mvn package`) and check the version in the packaged
+  `index.html`. Setting it by hand, in the tag or in an environment variable, tests only the reader,
+  not the build's handoff."
 - Type-check with `tsc -p tsconfig.app.json --noEmit` and the spec tsconfig — a solution-style
   root tsconfig checks nothing.
 - The templates use current Angular router and DI APIs; if the app's Angular version changed one,

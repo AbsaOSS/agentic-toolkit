@@ -258,8 +258,10 @@ protocol to its deployment; inspect that adapter too rather than assuming it is 
   (including login, forbidden and welcome pages) rather than copying another app's data calls.
   Report startup/navigation/required-data failures using only the host's allowed safe fields.
 - Distinguish protocol compatibility from identical application-specific failure coverage.
-  Verify through the actual shell where possible, including forwarding disabled, delayed
-  startup, a required-data failure and retry/remount. State when only a test adapter was used.
+  Write these cases as tests in the app's own suite: forwarding enabled and disabled, delayed
+  startup, a required-data failure and retry/remount. Then check them through the actual shell
+  where one is available, at its receiver. When you only advise, tell the user to do both, in
+  those words: a list of cases to verify is not enough. State when only a test adapter was used.
 
 ## Verifying
 

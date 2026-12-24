@@ -94,9 +94,10 @@ something that exists in every build, and check the built app, not only the test
   and `''` for `environment` and `version` pass the check, and nothing is sent while off.
 - Derive nothing from browser globals unguarded (server rendering).
 
-Import it from the entry module (`import './telemetry/telemetry';`) so the engine exists before
-the app renders anything. `uwtCreateTelemetry` throws when `identity`,
-`destination` or `logApi` is missing — a wiring error, fixed in the wiring, never caught.
+Import it directly from the entry module (`import './telemetry/telemetry';`) so the engine exists
+before the app renders anything — also when another module there (e.g. a user-id sync) imports it.
+`uwtCreateTelemetry` throws when `identity`, `destination` or `logApi` is missing — a wiring error,
+fixed in the wiring, never caught.
 
 **Destination by role** (SKILL.md Step 3):
 
@@ -222,6 +223,11 @@ the test setup file (`setupFiles`), so no spec builds the real destination — t
 
 - The spec templates (SKILL.md Step 7) use Vitest's globals (`globals: true`; otherwise import
   `describe`, `it`, `expect`, `vi` from `vitest`).
+- A spec of the engine module itself: Vitest 5 clears mock calls before each test, so a call made
+  while importing the module in `beforeAll` is gone by the first test. Put
+  `vi.setConfig({ clearMocks: false });` at the top level of that spec. A fake RUM sink there
+  extends `UwtNoopTelemetrySink` and adds `init(): void {}`: the engine rejects a destination
+  without `record`.
 - **Jest**: in the setup mock, use `jest.mock` with `require` inside the factory. Jest must also
   transform the package, which is ES modules only (`.mjs`): cover `\.mjs$` in `transform` and let
   `transformIgnorePatterns` through `node_modules/@absaoss-cps/`. Run one spec that imports it

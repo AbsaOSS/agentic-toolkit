@@ -75,7 +75,8 @@ They import from the core; on the Angular path, change those imports to the adap
 Copy this checklist and track progress:
 
 ```
-- [ ] Step 1: Detect the app's shape and path, and ask what can't be read (read-only)
+- [ ] Step 1: Detect the app's shape and path (read-only)
+- [ ] Step 1: Write the question message in full, before any file change
 - [ ] Step 2: Install the package
 - [ ] Step 3: Wire the destination for this realm's role
 - [ ] Step 4: Declare the name vocabulary
@@ -123,7 +124,9 @@ Read before writing anything — extend the app, don't restructure it.
     (`Create note`), the first data load the user waits for (`GET /api/customers`), a
     journey-ending error. Name the real component and call; never a generic list.
 
-Ask the user only what the code cannot answer, in one message:
+Ask the user only what the code and the request don't already answer, in one message — never
+re-ask a choice the request made (e.g. "confirm it with route tracking"), and don't list it even
+with the answer filled in or marked as not asked:
 
 - The `application` name to report (unique per app and per fragment), if not obvious.
 - The **name prefix** for scenario, BI event and logger names (kebab-case, e.g. `customer-portal`):
@@ -134,15 +137,25 @@ Ask the user only what the code cannot answer, in one message:
 - **User id**: if the app has sign-in but exposes no opaque UUID, which one to use — or skip it.
 - **Fragment**: the shell's `eventNamespace` (default `com.uwt`), unless the shell's code or
   contract shows it.
-- **How to confirm the setup works** (Step 6), with the options in this order:
-  1. route-navigation tracking, kept in the app — only if the router exposes route templates; it
-     replaces RUM's automatic page views with page views under the route template;
-  2. one or two of the candidates from item 10, named concretely, kept in the app;
-  3. nothing permanent — you check with temporary code and remove it.
+- **How to confirm the setup works** (Step 6) — only when the request names no way. "Check it with
+  the Create note form" is already an answer (option 2): leave the whole question out. Otherwise
+  copy it with all three options and replace the brackets with the candidates from item 10; a
+  shorter version does not count as asking:
 
-  With no answer, use option 3: never assume routing or permanent telemetry is wanted.
-  The question itself names all three options in full, and the candidates from item 10 by their
-  real component and call. A bare "how should the setup be confirmed?" does not count as asking.
+  > How should I confirm the setup works?
+  > 1. Route-navigation tracking, kept in the app. It replaces RUM's automatic page views with page
+  >    views under the route template.
+  > 2. App telemetry, kept in the app: [a BI event on the Create note form], or [a scenario around
+  >    GET /api/notes].
+  > 3. Nothing permanent: a temporary check that I add and then remove.
+
+  Without a router that exposes route templates, option 1 reads "Route-navigation tracking: not
+  available, because …". With no answer, use option 3: never assume routing or permanent telemetry
+  is wanted.
+
+**Write this message before you change any file.** When nobody can answer, still write it first, word
+for word as you would send it, with your assumption under each question. Don't leave it for the end,
+where it shrinks to a summary.
 
 ### Step 2 · Install
 
@@ -183,9 +196,11 @@ value from browser globals (e.g. hostname), guard it — this also runs during s
 - **Version is build metadata, not a startup dependency.** Prefer an existing artifact version
   (package version, Maven version, Git revision, build define or embedded HTML metadata). If the
   package version is a placeholder or not the released artifact's, use the actual build's source.
-  Never add or await an HTTP request solely to obtain telemetry identity, even with a timeout.
-  If local metadata is unavailable, report an explicit `unknown` with a diagnostic; validate
-  injected metadata and verify the packaged output rather than hard-coding a release version.
+  Import it without `with { type: 'json' }`: with that attribute a JSON module has only a default
+  export, so `import { version }` fails the build (esbuild). Never add or await an HTTP request
+  solely to obtain telemetry identity, even with a timeout. If local metadata is unavailable,
+  report an explicit `unknown` with a diagnostic; validate injected metadata and verify the
+  packaged output rather than hard-coding a release version.
 - **Runtime config ordering.** When identity or enablement comes from asynchronously loaded app
   config, reuse its existing loader and loaded result; ensure the values exist before telemetry
   is constructed. Merely registering an async initializer does not guarantee other initializers
@@ -199,9 +214,11 @@ value from browser globals (e.g. hostname), guard it — this also runs during s
   no page listeners; app code keeps working unchanged. Never do this by omitting or wrapping the
   wiring per environment or by swapping in the no-op sink — wiring errors would then only show up
   in some environments, and the no-op sink still times, redacts and listens. Tests keep telemetry
-  on by default: don't retest the library's disabled internals. Do test app-owned flag wiring,
-  config ordering, absence of startup network dependencies and readiness independence with the
-  flag on, off and absent where relevant. In a shell with fragments, see
+  on by default. Test the app's own flag reading and wiring (on, off and absent — the value that
+  reaches `withTelemetryEnabled` or the core's `enabled`) and config ordering; don't test what the
+  library does when off (no credentials fetch, no RUM download, no listeners) — that
+  is the library's job. Where it applies, also test that the app itself adds no startup network
+  request and that readiness doesn't depend on the flag. In a shell with fragments, see
   `references/micro-frontends.md`.
 - **Only RUM's automatic telemetry** (only when the user asks: page views, errors, performance and
   HTTP, but no scenarios, BI events or logs): keep every provider and turn those features off —
@@ -229,11 +246,11 @@ value from browser globals (e.g. hostname), guard it — this also runs during s
 Copy `assets/telemetry.schema.ts` next to the rest of the telemetry code (e.g.
 `src/telemetry/telemetry.schema.ts`; `src/app/telemetry/` in Angular). It augments the library's
 name registries, so scenario, step, BI event (and logger) names become compile-checked. Replace
-the template's `my-app` prefix with the one confirmed in Step 1. Keep only the registries that get
-names, and drop the template's commented-out examples: they guide you and don't belong in the
-app. Setup declares only the names the
-telemetry kept in Step 6 uses — none for a temporary check — plus, with a log backend, at least one
-logger name (Step 3); `ui-watchtower-integration` adds the app's own later.
+the template's `my-app` prefix with the one confirmed in Step 1. Keep the `declare module` block,
+empty when no names are declared yet, but only the registries inside it that get names, and drop
+the template's commented-out examples: they guide you and don't belong in the app. Setup declares
+only the names the telemetry kept in Step 6 uses — none for a temporary check — plus, with a log
+backend, at least one logger name (Step 3); `ui-watchtower-integration` adds the app's own later.
 
 - A name is a **metric dimension**: a typo or an interpolated id silently starts a second metric
   series. Never build a name from data (`` step(`load-${id}`) `` is wrong).
@@ -286,8 +303,14 @@ nobody answered). The code for each option is in the path reference's Step 6.
       the check, and re-run the build and the tests.
 
    If you can't drive a browser, ask the user to load the page once while the call is in place and
-   tell you what the console shows, then remove it. If nobody can, remove it anyway and report the
-   live check as not done. Never hand over with temporary code in place.
+   tell you what the console shows, then remove it. If nobody can, still do steps 1 and 3: add the
+   call and its schema entry, run the build, type-check and tests with them in place where you can
+   (this proves the name and the call compile), list the live check for the user — the exact call
+   and schema entry you added, the console line to look for, and their removal — then remove both
+   and report the live check as not done. Use the same two parts everywhere you write about it
+   (report, commands, questions): "temporary check: added and removed" and "live check: not done".
+   Never skip adding the call because it will be removed, and never hand over with temporary code
+   in place.
 
 In a fragment, confirm through the shell with option 2 or 3 — its events show up with its own
 `application` prefix. Navigations that change the page URL are the shell's.
@@ -303,7 +326,8 @@ with the deployment's shell.
 - For RUM, copy `rum-credentials.provider.spec.ts` next to its provider and adapt the broker answer
   to the real one.
 - For the telemetry kept in Step 6: the tracker's and the binding's specs for route-navigation
-  tracking (add the app's own route shapes, e.g. its `:param` routes), or one test per outcome of
+  tracking (add the app's own routes with their real `:param` names, e.g. `/customers/:customerId`,
+  not only the template's), or one test per outcome of
   the picked items (API reference §11). A temporary check leaves no test behind.
 - The spec templates are written for Vitest. Under Jest, replace `vi.` with `jest.` (fake timers
   take `doNotFake` instead of `toFake`; `vi.stubGlobal('fetch', f)` becomes `globalThis.fetch = f`,
@@ -311,13 +335,24 @@ with the deployment's shell.
   `core.md` adds what Jest needs for the core; under Karma, use Jasmine's clock and spies.
 - Check the tests bite: remove the settle or `track` call the kept telemetry depends on, confirm a
   test fails, restore it.
+- Write every test you report as code; a test described only in a comment does not count.
 - jsdom has no `BroadcastChannel`: the broadcast sink and host degrade to no-ops in tests. Expected —
   don't polyfill it.
-- Test new app-owned startup/configuration logic: correct artifact version, missing/invalid
-  metadata, config loaded before telemetry construction, and no telemetry-identity request
-  blocking bootstrap. For a required shell readiness contract, cover forwarding enabled and
-  disabled, delayed startup, the app's ready/failure triggers (a required-data failure included),
-  retry/remount, attempt correlation and cleanup.
+- Test new app-owned startup/configuration logic:
+  - the artifact version, and missing or invalid metadata;
+  - config loaded before telemetry construction. Test the order itself: e.g. a `start()` that awaits
+    the loader before bootstrapping, with both mocked;
+  - the off switch's flag reading and wiring, with the flag on, off and absent: the value the app
+    passes to `withTelemetryEnabled` or the core's `enabled`. In Angular, inject
+    `UWT_TELEMETRY_ENABLED` from a TestBed built with the app's real providers, without mocking the
+    app config away;
+  - bootstrap neither requests nor waits on anything for telemetry identity. Run the real entry path,
+    not a TestBed (it never runs `main.ts`): move the entry code into an exported `start()`, call it
+    with `bootstrapApplication` mocked and a `fetch` that never resolves, and expect bootstrap to be
+    called and no identity request sent — each with the flag on, off and absent.
+- For a required shell readiness contract, cover forwarding enabled and disabled, delayed startup, the
+  app's ready/failure triggers (a required-data failure included), retry/remount, attempt correlation
+  and cleanup.
 
 ### Step 8 · Validate
 
@@ -360,9 +395,21 @@ ingestion, and source inspection from executed tests.
 
 Report what was wired (path, role, destination, credentials endpoint, log provider, user identity),
 how the setup was confirmed (and, for a temporary check, that it was removed), and any follow-ups.
-State verification in separate parts, each marked checked or not checked, as far as they apply:
-tests with mocked auth, APIs or injected flags; the real deployment configuration (environment
-values, proxies); a test host or the real shell's receiver; ingestion in the telemetry backend.
+With an off switch, say in the report that the live check shows nothing where telemetry is off
+(e.g. the dev server), and how to check it where it is on.
+
+State verification as this list, one line each, marked checked, not checked or not applicable — also
+when nothing could be run:
+- Tests with mocked auth, APIs or injected flags. Always add: "These tests prove the code, not the
+  deployed values."
+- The real deployment configuration (environment values, proxies). Name each config file, and the
+  proxy or server code, that you were told about but did not read, and ask the user for them.
+  Wherever you use a fact from them (report, comments, transcript), mark it as the user's
+  ("as you described it"); never write that you followed or checked code you did not see.
+- A test host or test adapter.
+- The real shell's receiver.
+- Ingestion in the telemetry backend.
+
 With the RUM destination, also report:
 - **Page views:** without route-navigation tracking, RUM records them by itself, one per page load
   and route change, under the URL path (`pageIdFormat: 'PATH'`), ids included (`/customers/42`). If
@@ -386,12 +433,20 @@ RUM sink plus the credentials provider, by name (Angular: `provideUwtTelemetryRu
 records them by itself. With it, also give the tracker the page views and set
 `disableAutoPageView: true` (Step 6).
 End the report with the next step, every time and however short the report is — it is the only way
-the user learns that their own journeys are still unmeasured: **to measure the app's own journeys and interactions, use the
-`ui-watchtower-integration` skill** — it asks what they want to learn, proposes, and implements. For
-a shell, also hand over the fragment contract from `references/micro-frontends.md`. For a fragment,
-tell the user what the shell must provide: `window.__uwtTelemetryChannel`, one id per page load,
-published before the fragment boots. Also say that flags are per realm: the shell's flag is not
-inherited, so rollout is agreed with the shell.
+the user learns that their own journeys are still unmeasured: **to measure the app's own journeys
+and interactions, use the `ui-watchtower-integration` skill** — it asks what they want to learn,
+proposes, and implements. For a shell, also hand over the fragment contract from
+`references/micro-frontends.md`, item by item: each fragment reads `window.__uwtTelemetryChannel`
+once and falls back to a private channel, never the shared default; it uses a broadcast sink, the
+shell's `eventNamespace` and its own `application`, different from the shell's, with no RUM client
+and no `setUserId`; its flags are its own. For a fragment, tell the user what the
+shell must provide: `window.__uwtTelemetryChannel`, one id per page load, published before the
+fragment boots. Also say that flags are per realm: the shell's flag is not
+inherited, so rollout is agreed with the shell. When the shell embeds it with Web Fragments, say
+so in those words ("the shell embeds this app with Web Fragments"), and that removing the
+fragment never destroys the app (in Angular, `ngOnDestroy` does not run), so its scenarios in
+flight are lost unless the shell patches web-fragments to send an unmount event (web-fragments#302,
+`references/micro-frontends.md`).
 
 ## Gotchas
 
