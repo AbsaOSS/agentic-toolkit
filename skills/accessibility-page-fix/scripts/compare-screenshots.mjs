@@ -11,9 +11,12 @@
 //        [--max 30]
 //
 // compare: shoots every path on both servers at every viewport and diffs them. Each path may end in
-//   `@@selector;;selector` to click through to a menu or dialog first. Writes <out>/base, <out>/head and, for every
-//   pair that differs, <out>/diff (changed pixels in red over a faded copy of the base). Each separate changed region
-//   is listed with its box and pixel count, followed by the elements whose box or computed style changed at that width.
+//   `@@selector;;selector` to click through to a menu or dialog first; a step can also be `hover=<selector>`,
+//   `fail=<url glob>` (those requests return a 500) or `run=<file.mjs>#<export>` (calls the export's `before(page)`
+//   before the page loads and `after(page)` as a step), for example `/orders@@fail=**/api/orders*`. Writes
+//   <out>/base, <out>/head and, for every pair that differs, <out>/diff (changed pixels in red over a faded copy of
+//   the base). Each separate changed region is listed with its box and pixel count, followed by the elements whose box
+//   or computed style changed at that width.
 //   Also writes <out>/comparison-N.png, every changed region as base | head | diff crops (each distinct change once),
 //   and <out>/comparison.md: one table row per differing pair, with empty cells for what the diff image shows, the
 //   cause, and whether it is intended, a regression or noise.
@@ -200,19 +203,24 @@ async function diffFolders(beforeDir, afterDir, outDir, names) {
     }
     const images = [path.join(beforeDir, name), after].map(f => fs.readFileSync(f).toString('base64'));
     const result = await page.evaluate(async ([a, b]) => {
-      const load = async data => {
+      const [before, after] = await Promise.all([a, b].map(async data => {
         const img = new Image();
         img.src = 'data:image/png;base64,' + data;
         await img.decode();
+        return img;
+      }));
+      // Both on a canvas of the larger size: where one screenshot ends, its pixels stay transparent and count as changed
+      const [width, height] = [Math.max(before.width, after.width), Math.max(before.height, after.height)];
+      const [x, y] = [before, after].map(img => {
         const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
+        canvas.width = width;
+        canvas.height = height;
         const context = canvas.getContext('2d');
         context.drawImage(img, 0, 0);
-        return { pixels: context.getImageData(0, 0, img.width, img.height).data, width: img.width, height: img.height };
-      };
-      const [x, y] = [await load(a), await load(b)];
-      if (x.width !== y.width || x.height !== y.height) return { size: `${x.width}x${x.height} vs ${y.width}x${y.height}` };
+        return { pixels: context.getImageData(0, 0, width, height).data, width, height };
+      });
+      const sizes = [before, after].map(img => `${img.width}x${img.height}`);
+      const size = sizes[0] === sizes[1] ? '' : `different size ${sizes.join(' vs ')}, `;
       const out = new Uint8ClampedArray(x.pixels.length);
       let changed = 0;
       // Changed pixels are grouped in 16 px cells; touching cells form one region. Separate regions are reported
@@ -221,7 +229,7 @@ async function diffFolders(beforeDir, afterDir, outDir, names) {
       const columns = Math.ceil(x.width / CELL);
       const cells = new Map();
       for (let i = 0; i < x.pixels.length; i += 4) {
-        const delta = Math.abs(x.pixels[i] - y.pixels[i]) + Math.abs(x.pixels[i + 1] - y.pixels[i + 1]) + Math.abs(x.pixels[i + 2] - y.pixels[i + 2]);
+        const delta = Math.abs(x.pixels[i] - y.pixels[i]) + Math.abs(x.pixels[i + 1] - y.pixels[i + 1]) + Math.abs(x.pixels[i + 2] - y.pixels[i + 2]) + Math.abs(x.pixels[i + 3] - y.pixels[i + 3]);
         if (delta > 0) {
           changed++;
           const [px, py] = [(i / 4) % x.width, Math.floor(i / 4 / x.width)];
@@ -267,15 +275,14 @@ async function diffFolders(beforeDir, afterDir, outDir, names) {
       canvas.width = x.width;
       canvas.height = x.height;
       canvas.getContext('2d').putImageData(new ImageData(out, x.width, x.height), 0, 0);
-      return { changed, regions, image: canvas.toDataURL('image/png').split(',')[1] };
+      return { size, changed, regions, image: canvas.toDataURL('image/png').split(',')[1] };
     }, images);
-    if (result.size) results.push({ name, status: `different size ${result.size}` });
-    else if (!result.changed) results.push({ name, status: 'identical' });
+    if (!result.changed) results.push({ name, status: 'identical' });
     else {
       if (outDir) fs.writeFileSync(path.join(outDir, name), Buffer.from(result.image, 'base64'));
       const shown = result.regions.slice(0, 8).map(r => `\n    x ${r.left}-${r.right}, y ${r.top}-${r.bottom}: ${r.pixels} px`);
       const more = result.regions.length > 8 ? `\n    … ${result.regions.length - 8} more` : '';
-      results.push({ name, status: `${result.changed} pixels differ in ${result.regions.length} region(s)${shown.join('')}${more}`, regions: result.regions });
+      results.push({ name, status: `${result.size}${result.changed} pixels differ in ${result.regions.length} region(s)${shown.join('')}${more}`, regions: result.regions });
     }
   }
   // A screenshot taken only on the "after" side was never compared
@@ -314,8 +321,8 @@ async function overview(outDir, results) {
       }));
       return regions.map(r => {
         const [left, top] = [Math.max(0, r.left - 12), Math.max(0, r.top - 12)];
-        const width = Math.min(loaded[0].width, r.right + 13) - left;
-        const height = Math.min(loaded[0].height, r.bottom + 13) - top;
+        const width = Math.min(loaded[2].width, r.right + 13) - left;
+        const height = Math.min(loaded[2].height, r.bottom + 13) - top;
         // Small changes are enlarged (up to 4x) so a 1 px shift shows; large ones shrink to fit the sheet
         const scale = Math.min(4, 392 / width, 240 / height);
         const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
@@ -387,6 +394,7 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
   const viewports = String(flags.viewports || flags.viewport).split(',').map(parseViewport);
   for (const side of ['base', 'head']) fs.mkdirSync(path.join(outDir, side), { recursive: true });
   const shots = {};
+  const taken = [];
   for (const entry of entries) {
     const [route, clicks] = entry.split('@@');
     for (const viewport of viewports) {
@@ -399,7 +407,9 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
       shots[name] = { entry, route, clicks, viewport };
       // With --full, a screenshot no taller than the viewport means the page fits it (or the inner scroller was missed)
       const fits = heights.map(h => (h > viewport[1] ? `${h} px` : `${h} px, fits the viewport`));
-      console.log(`shot ${name}: base ${fits[0]}, head ${fits[1]} (viewport ${viewport[1]} px)`);
+      const line = `shot ${name}: base ${fits[0]}, head ${fits[1]} (viewport ${viewport[1]} px)`;
+      console.log(line);
+      taken.push(`- ${entry} at ${viewport.join('x')}: ${line}`);
     }
   }
   const results = await diffFolders(path.join(outDir, 'base'), path.join(outDir, 'head'), path.join(outDir, 'diff'), Object.keys(shots));
@@ -430,10 +440,9 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
       ...styled.map(c => ({ box: c.box, text: `${c.label}: ${c.change}` })),
       ...changed.map(c => ({ box: c.head, text: `${c.label} moved by ${c.head.map((n, i) => Math.round((n - c.base[i]) * 10) / 10).join(', ')}` })),
     ];
-    // Screenshots of different sizes get no diff image
-    const image = r.status.startsWith('different size') ? '' : path.join('diff', r.name);
-    if (image) console.log(`    diff image: ${path.join(outDir, image)}`);
-    rows.push({ name: r.name, cells: [shot.entry, shot.viewport.join('x'), r.status.split('\n')[0], measured.join('<br>'), image || 'none (sizes differ)', '', '', ''] });
+    const image = path.join('diff', r.name);
+    console.log(`    diff image: ${path.join(outDir, image)}`);
+    rows.push({ name: r.name, cells: [shot.entry, shot.viewport.join('x'), r.status.split('\n')[0], measured.join('<br>'), image, '', '', ''] });
   }
   const different = results.filter(r => r.status !== 'identical');
   console.log(`\n${results.length - different.length} identical, ${different.length} different. Diff images: ${path.join(outDir, 'diff')}`);
@@ -443,11 +452,15 @@ if (mode === 'compare' && rest.length >= 2 && flags.base && flags.head) {
   const table = [
     `# Screenshot comparison: base ${flags.base}, head ${flags.head}`,
     '',
-    `${results.length - different.length} of ${results.length} pairs identical. Open the overview images (${files.join(', ') || 'none'}): they show every changed region of every pair, base | head | diff, each distinct change once. Then fill the last three cells of every row, and put the table in the report.`,
+    `${results.length - different.length} of ${results.length} pairs identical. Open the overview images (${files.join(', ') || 'none'}): they show every changed region of every pair, base | head | diff, each distinct change once. Then fill the last three cells of every row (pairs with the same change can share a row that names them all), compare the base with itself, and put the table, the screenshots below and that result in the report.`,
     '',
     '| Page and state | Viewport | Pixels differ | Measured (boxes, computed style) | Diff image | What the diff image shows | Cause (rule in the diff) | Intended / regression / noise |',
     '|---|---|---|---|---|---|---|---|',
     ...rows.map(row => `| ${row.cells.map(cell => String(cell).replace(/\|/g, '\\|')).join(' | ')} |`),
+    '',
+    'Screenshots taken, with their heights:',
+    '',
+    ...taken,
   ];
   fs.writeFileSync(path.join(outDir, 'comparison.md'), table.join('\n') + '\n');
   if (files.length) console.log(`Overview of every change: ${files.map(file => path.join(outDir, file)).join(', ')}`);
