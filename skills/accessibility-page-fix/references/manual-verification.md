@@ -30,8 +30,15 @@ requests inside the test (never in production code):
 // Error message: make the request fail
 await page.route('**/api/login*', route => route.fulfill({ status: 401, json: {} }));
 
-// Session-expired dialog: return a token that expires within the app's warning window
+// Session-expired dialog: return a token that expires within the app's warning window, then sign in through the
+// form (don't write the session into storage)
 await page.route('**/api/login*', route => route.fulfill({ json: { token: shortLivedToken } }));
+
+// Page behind a login: sign in once through the form, then save the login state and reuse it (`--storage`)
+await page.context().storageState({ path: 'state.json' });
+// It can't hold sessionStorage. For that, save what the app stored as an init script (`--init`, or addInitScript)
+const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }));
+writeFileSync('login.js', `if (!sessionStorage.length) Object.assign(sessionStorage, ${session});`);
 
 // Empty / loading state: return an empty list, or delay the response
 await page.route('**/api/items*', route => route.fulfill({ json: { items: [] } }));
@@ -303,8 +310,9 @@ node <skill>/scripts/compare-screenshots.mjs compare shots /orders "/orders@@#ex
    in base, so measure those yourself. The cause is usually the first element whose own size changed; in a right-aligned row, the siblings before it move too. If
    no box or style changed, the difference is an image, a pseudo-element or anti-aliasing. `compare` also writes
    overview images (`comparison-N.png`: every changed region as base | head | diff, each distinct change once) and
-   `comparison.md` with one row per differing pair: open every overview image, fill in each row's last three cells,
-   and put the table in the report.
+   `comparison.md` with one row per differing pair: open every overview image, fill in each row's last three cells
+   (pairs with the same change can share a row that names them all), and put the table in the report with the
+   screenshot heights listed under it.
 7. Run the **base against itself** twice. Differences that appear there (animated artwork, logos, canvases) are
    noise: list them once and ignore them. Some noise comes and goes: anti-aliasing of a border at a fractional
    position can differ by a few pixels between two loads of the same code. Compare each side with itself several
@@ -312,9 +320,10 @@ node <skill>/scripts/compare-screenshots.mjs compare shots /orders "/orders@@#ex
    and pixel count: a region that also shows up when the base is compared with itself is noise, the others need a
    cause. A difference that repeats and doesn't show when the base is compared with itself is never noise: trace it
    to a rule, then fix it or mark it intended.
-8. States the comparison tool can't reach by clicking (a failed request, a loading state) need the same mocked
-   responses on both servers: take those screenshots with a small script that routes the requests the same way on
-   each, then compare the two folders with `compare-screenshots.mjs diff`.
+8. Reach failure states and tooltips with the `fail=<url glob>` and `hover=<selector>` steps
+   (`/orders@@fail=**/api/orders*`, `/orders@@hover=#info`), and every other state (loading, empty, another mocked
+   response, typed text, 200% text) with a `run=<file.mjs>#<export>` step (example in [SKILL.md](../SKILL.md)), so
+   `compare` measures and draws them like any other state, with the same mocks on both servers.
 
 Typical causes of differences found this way:
 - a `gap` added to a flex row that already had a margin between its children (spacing doubled);

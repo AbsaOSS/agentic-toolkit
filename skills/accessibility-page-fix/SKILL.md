@@ -57,7 +57,10 @@ Copy this checklist and track progress:
 3. Start the app and open the page. If it needs a login, use the test credentials the project already uses; never
    invent or hard-code real credentials. If the backend is unavailable, intercept network calls in the browser
    (Playwright `page.route`) and return small fake responses that satisfy the page — only enough to render it.
-   Keep mocks inside test or local-dev code, never in production code. A request that fails with status 0 got no
+   Keep mocks inside test or local-dev code, never in production code. Sign in once through the app's own form (with
+   the mocked or test login), save the login state, and reuse it in the scans, the bundled scripts and the tests:
+   Playwright's `storageState`, or an init script when the app keeps the session in `sessionStorage`
+   ([references/manual-verification.md](references/manual-verification.md#reaching-states)). A request that fails with status 0 got no
    response at all: the app was started without its proxy or mock backend, or the host is unreachable from here.
    Tests that mock the backend must also mock the runtime config and the login endpoints: a developer machine often
    has a local config file that CI doesn't create. Run the new tests once with that file moved aside. Answer
@@ -65,7 +68,8 @@ Copy this checklist and track progress:
    every unknown call hides the endpoints the page really uses and renders states that can't happen.
 4. List the page's **states**. Each one is scanned separately because hidden or conditional UI is invisible to axe:
    default, loading, empty, error, populated, dialogs and menus open, expanded/collapsed sections, tabs, form
-   validation errors, hover/focus-only content, carousels or pagers moved to a later position.
+   validation errors, hover/focus-only content, carousels or pagers moved to a later position. Write the list down,
+   with every state named, before the first scan.
 5. List the **contexts** the page's components render in. The same component is often a full page in one place
    and a dialog, drawer or embedded panel in another (for example a login form shown again in a session-expired
    dialog). Each context is its own state to scan, and fixes must work in all of them. The app itself may also run
@@ -75,9 +79,11 @@ Copy this checklist and track progress:
    test hooks and verify through browser-visible behavior; don't report an empty DOM query as a pass. In the report,
    say which host you tested (the real one or a stand-in) and which host modes you could not test.
 6. Reach hard-to-reach states on purpose instead of skipping them: mock a failing request to get an error message,
-   return a short-lived token from the mocked sign-in request to get a session-expired dialog (writing the token into
-   storage skips the code that reads it), mock an empty response for the empty state
-   ([references/manual-verification.md](references/manual-verification.md#reaching-states)).
+   mock an empty response for the empty state
+   ([references/manual-verification.md](references/manual-verification.md#reaching-states)). For a session-expired
+   dialog, mock the sign-in request so it returns a token that expires soon, then sign in through the app's own form.
+   Do this in your scans, the bundled scripts (a `run=` step) and the tests. Don't use a saved login or write to
+   storage for this state: that skips the code that stores the token and works out when it expires.
    For **failure states**, go through every request the page and its dialogs make, and read what its error handler
    shows. Check app-wide error handling (HTTP interceptors, global error handlers) first: some failures replace
    the page with a shared error page, which is out of the page's scope. List the rest in a table (request, what
@@ -89,7 +95,10 @@ Copy this checklist and track progress:
 ### Step 2 · Baseline
 
 1. Run axe on every state with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22a`, `wcag22aa`,
-   `best-practice`. Save the full results (violations **and** incomplete).
+   `best-practice`. Save the full results (violations **and** incomplete). While a dialog is open, limit the scan to
+   the dialog (`.include('[role="dialog"]')`, or its class while it has no role yet), plus any notification it shows.
+   Otherwise the page behind it adds findings that aren't the dialog's. This goes for every scan: this baseline, the
+   one after the fix, and the tests.
 2. Plan the visual comparison now: the base branch will be run next to yours and every page and state you touch,
    and every page that uses a shared component or layout you may touch, will be compared pixel by pixel
    ([references/manual-verification.md](references/manual-verification.md#visual-regression)).
@@ -128,12 +137,23 @@ verdicts:
 All take `--wait <selector>` (an element that must exist; it may be hidden at some sizes, which is what the checks
 look for), `--storage <state.json>` (a saved Playwright login state for pages behind authentication) and
 `--init <file.js>` (a script that runs before the page's own code, for a login kept in `sessionStorage`, which a
-saved login state cannot hold). The first
-three also take `--click "<selector>;;<selector>"` (clicks to open a menu or dialog before checking);
-`compare-screenshots` takes the clicks per path instead (`/orders@@#export;;#next`). If a requested `--wait` or
-`--click` target is missing, the script fails instead of silently checking a different state. Then stop and ask:
-don't check a nearby state instead, not even as leads. `text-size-check` also takes
-`--scope <selector>` to report only one part of the page, such as `[role="dialog"]`.
+saved login state cannot hold). The first three also take `--click "<selector>;;<selector>"` (clicks to open a menu
+or dialog before checking); `compare-screenshots` takes the clicks per path instead (`/orders@@#export;;#next`). A step can
+also be `hover=<selector>`, `fail=<url glob>` (those requests return a 500) or `run=<file.mjs>#<export>` (your own
+functions, for any other state), so every script can check tooltips, failures (`/orders@@fail=**/api/orders*`),
+loading, empty lists, typed text and 200% text (`/orders@@run=states.mjs#loading`):
+
+```js
+// states.mjs: before(page) runs before the page loads, after(page) when its step comes up
+export const loading = { before: page => page.route('**/api/orders*', () => {}) };
+export const empty = { before: page => page.route('**/api/orders*', route => route.fulfill({ json: [] })) };
+export const bigText = { after: page => page.addStyleTag({ content: 'html { font-size: 200% !important }' }) };
+```
+
+If a requested `--wait` or `--click` target is missing, the
+script fails instead of silently checking a different state. Then stop and ask: don't check a nearby state instead,
+not even as leads. `text-size-check` also takes `--scope <selector>` to report only one part of the page, such as
+`[role="dialog"]`.
 
 - **Keyboard:** Tab and Shift+Tab through everything. Every interactive element is reachable, in a logical order,
   with a visible focus indicator that is not hidden behind sticky UI. No keyboard traps. Enter/Space/Esc/arrow
@@ -168,13 +188,13 @@ don't check a nearby state instead, not even as leads. `text-size-check` also ta
 
 ### Step 5 · Fix
 
-Work through the triage groups one at a time, highest impact first (blockers for keyboard/screen-reader users, then
-perceivability, then polish). For each group:
+Read [references/fix-patterns.md](references/fix-patterns.md) in full before the first change: it holds rules that
+are not repeated here. Then work through the triage groups one at a time, highest impact first (blockers for
+keyboard/screen-reader users, then perceivability, then polish). For each group:
 
-1. Make the smallest change that fixes the cause, using native HTML elements before ARIA
-   ([references/fix-patterns.md](references/fix-patterns.md)). **Search the project and its design system first**
-   for something that already does the job — a screen-reader-only class, a focus-ring mixin, color tokens, a
-   component option for accessible names — and reuse it instead of adding a new one. This matters most for
+1. Make the smallest change that fixes the cause, using native HTML elements before ARIA. **Search the project
+   and its design system first** for something that already does the job — a screen-reader-only class, a focus-ring
+   mixin, color tokens, a component option for accessible names — and reuse it instead of adding a new one. This matters most for
    behaviour: if the design system ships accessibility services (focus management, a live announcer, focus
    trapping, root-font-size tracking), use them through their public API instead of local code. List its exports
    once at the start (search for `focus`, `announc`, `live`, `trap`, `font`, `sr-only`), and write down what you
@@ -183,23 +203,34 @@ perceivability, then polish). For each group:
    released. When a library component fails because of a local style override (a recoloured menu, a custom
    button), try removing the override before patching it: the library default often passes as it is.
 2. Re-run only the affected scans and the keyboard check for that area.
-3. Re-run the comparison (`compare-screenshots.mjs compare`). Unintended visual changes are bugs; intended ones
-   (a darker color, a larger target) are listed in the report. Changes for narrow screens or large text must leave
-   the desktop layout pixel-identical. Capture every page, dialog and state you listed as a user of the changed
-   code: a listed user with no screenshot is unchecked. `compare` writes overview images (`comparison-N.png`: every
-   changed region of every differing pair as base | head | diff, each distinct change once) and `comparison.md`, a
-   table with one row per differing pair. Open every overview image, read each pair's `boxes:` and `styles:` lines,
-   and trace each change to a rule in your diff. When a list ends in `… N more`, run `boxes --viewport` for that
-   pair to see the rest: measure a regression before you change the rule you think causes it. Fill in every row of
-   the table, at every width you compared (what the diff image shows, the cause, and intended, regression or
-   noise), from what you saw, not with a script, and put the table in the report with the script's
-   `shot … (viewport N px)` lines. Noise is only what also shows when the base is compared with itself, or goes
-   away on a repeat. Fix every regression, small ones included (a popup 2 px off is a regression), and compare
-   again. A difference that your change, or the change you were asked to check, causes is a regression, never
-   noise or intended, even where the base layout is already broken. Fix it; list it as not fixed only after the
-   fixes you tried failed, with what you tried and its measurement. When a change grew a control for its target
-   size, put its box back and add the hit area with `::before` (pointer targets in
-   [references/fix-patterns.md](references/fix-patterns.md)): a negative margin still shifts the page at narrow widths.
+3. Re-run the comparison (`compare-screenshots.mjs compare … --full`). Unintended visual changes are bugs; intended
+   ones (a darker color, a larger target) are listed in the report. Changes for narrow screens or large text must
+   leave the desktop layout pixel-identical. Do all of these, also when you were only asked to check a layout:
+   - **Capture** every page, dialog and state you listed as a user of the changed code: a listed user with no
+     screenshot is unchecked. Reach every state through `compare`, with the `hover=`, `fail=` and `run=` steps: it
+     then gets the same measurements and overview image as the others. Don't take screenshots with a script of your
+     own: pixels alone don't show the cause.
+   - **Compare the base with itself:** the same command and the same pages, with the base URL on both sides. Noise is
+     only what also shows there, or goes away on a repeat.
+   - **Look:** open every overview image (`comparison-N.png`: every changed region of every differing pair as
+     base | head | diff, each distinct change once), read each pair's `boxes:` and `styles:` lines, and trace each
+     change to a rule in your diff. When a list ends in `… N more`, run `boxes --viewport` for that pair to see the
+     rest: measure a regression before you change the rule you think causes it.
+   - **Fill in the table** in `comparison.md` for every differing pair of every comparison you ran, narrow widths
+     included: what the diff image shows, the cause, and intended, regression or noise. Write it from what you saw,
+     not with a script. Pairs with the same change can share one row that names them all. When your fix makes a
+     differing comparison identical, the table from before the fix is the evidence: fill in that one.
+   - **Fix every regression**, small ones included (a popup 2 px off is a regression), and compare again. A difference
+     that your change, or the change you were asked to check, causes is a regression, never noise or intended, even
+     where the base layout is already broken. Fix it; list it as not fixed only after the fixes you tried failed,
+     with what you tried and its measurement. When a change grew a control for its target size, put its box back and
+     add the hit area with `::before` (pointer targets in [references/fix-patterns.md](references/fix-patterns.md)):
+     a negative margin still shifts the page at narrow widths.
+   - **Report the evidence**, in the report or in a file it names: each page, dialog and state that uses the changed
+     code, the filled-in table, the overview images you opened (by file name), the screenshot heights (the
+     `shot … (viewport N px)` lines), and the result of the base compared with itself. Give the desktop widths at the
+     default text size a table of their own, where no element box may have moved; narrow widths and 200% text, where
+     boxes move on purpose, go in a second one.
 4. Move on only when the group is green.
 
 Rules while fixing:
@@ -260,12 +291,14 @@ Rules while fixing:
    When you later simplify the tests, keep every assertion: merge tests that share a setup, put repeated states
    in a table, and share helpers, but re-run the revert proof for any check you rewrote.
 4. If the project documents accessibility conventions, add the new ones (for example "icon buttons use X").
-5. Report using [references/report-template.md](references/report-template.md): what was found, what was fixed,
+5. Read [references/report-template.md](references/report-template.md) and report in that shape, also when you were
+   asked for a check or a short reply (then put the full report in a file and name it): what was found, what was fixed,
    what remains and why, observations that are not failures, shared code touched, visual changes, behaviour users
    lose, and what you looked for before adding something (existing helpers and services, notifications that already
    announce themselves). When the full report is a separate file, the short reply still names the behaviour users
-   lose. Write down the evidence of each check where you ran it (a command's exit code and error,
-   the screenshot height, the base compared with itself): a check with no record can't be told from one never run.
+   lose and lists every window size and text size you tested ("7 sizes" tells the reader nothing). Write down the
+   evidence of each check where you ran it (a command's exit code and error, the screenshot height, the base compared
+   with itself): a check with no record can't be told from one never run.
 
 Done means: all scans for the page's states pass with no violations, every incomplete is resolved or explained,
 Step 4 passes, and no regressions in tests or screenshots. Before you report, go through Step 4's checks and the
@@ -312,11 +345,14 @@ report template line by line and give each a result: done (with its evidence), n
   (a second `main`, a second `h1`). Make them depend on the context, and scan the dialog on its own with
   axe's `include` so the page behind it does not add noise.
 - **Axe cannot see fixed sizes.** Widths and heights in px clip text when users enlarge it (a placeholder or
-  label cut off at 200%). The text-size script and screenshots find these; axe does not.
+  label cut off at 200%). The text-size script and screenshots find these; axe does not. Give dialog, button and
+  font sizes in rem, also a size passed as an option or a component input, and let a fixed height grow with the text.
 - **Text in px doesn't grow, and not all px is in your CSS.** Look for: browser defaults (a `<button>` without a
   font size is a fixed 13.33 px), component inputs that turn a px size into a px font size (a button `height` in
   px), and library CSS variables nobody sets, whose fallback is fixed. Compare each text's font size before and
-  after doubling the root font size; `text-size-check` does this.
+  after doubling the root font size; `text-size-check` does this. It also reports a px font size on `html` itself,
+  which switches off the browser's own text-size setting for every rem size on the page: use `100%` there, also when
+  you only came to fix a dialog.
 - **Breakpoints don't help when only the root font size grows.** Media queries in `rem`/`em` follow the browser's
   default font size, not the page's root font size. With 200% text set on `html`, a layout that only stacks below
   a breakpoint stays side by side and controls start covering each other. Grid and flex rows should hold on their
@@ -340,7 +376,8 @@ report template line by line and give each a result: done (with its evidence), n
   suppresses a duplicate; add it only when a demonstrated user need requires it and the library offers no suitable
   behavior. Prefer a supported announcement API over inspecting rendered notification DOM.
 - **Live regions need real spaces.** Frameworks that strip whitespace between elements can turn "1 source,
-  0 replacements" into "1source0replacements" in the announced text. Check the region's `textContent`.
+  0 replacements" into "1source0replacements" in the announced text. Check the region's `textContent`. When you
+  add the space, take its width off the margin or gap that was there, so the visible words don't move.
 - **Playwright's `fullPage` is not the full page.** Apps that scroll an inner container (a shell with a fixed
   header and sidebar) show only the first screen. Use `compare-screenshots.mjs --full`, which grows the viewport to
   the tallest scrolling element, and check that the PNG is taller than the viewport.
@@ -440,7 +477,11 @@ report template line by line and give each a result: done (with its evidence), n
 
 ## Out of scope
 
-- Setting up the accessibility test infrastructure → use `accessibility-infra-setup`.
+If the user asks for one of these, don't run the steps above, and say in your reply to the user (not only in your
+notes) that this skill doesn't cover it:
+
+- Setting up the accessibility test infrastructure → use `accessibility-infra-setup` in an Angular app. It supports
+  Angular only, so in any other app say that too.
 - Auditing or fixing the whole app in one pass.
 - WCAG AAA criteria, or standards other than WCAG 2.2 AA.
 - Native mobile apps and PDFs.
