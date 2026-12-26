@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks a page at 200% text size, at narrow and short viewports, and with WCAG text-spacing overrides.
 // Reports horizontal scrolling (of the page or of a scroll container inside it), clipped text, placeholders that
-// don't fit, controls pushed off-screen or covering each other, and text that does not grow when the root font size doubles. Saves a screenshot of each setting so you can look at them.
+// don't fit, controls pushed off-screen or covering each other, text that does not grow when the root font size
+// doubles, and a fixed font size on html. Saves a screenshot of each setting so you can look at them.
 //
 // Usage (run from the app directory):
 //   node <skill>/scripts/text-size-check.mjs <url> [--wait <selector>] [--storage <state.json>] [--out <dir>]
@@ -182,11 +183,23 @@ const fixedSizeText = scope => {
   return fixed.map(el => `text does not grow: "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 28)}" stays ${getComputedStyle(el).fontSize}`);
 };
 
+// The 200% setting overrides the font size on `html`, so it can't show that a fixed size there ignores the browser's
+// own text-size setting. Change that setting instead (Chromium's default is 16px) and see whether `html` follows.
+async function fixedRootSize(page) {
+  const rootSize = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const before = await rootSize();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  const after = await rootSize();
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+  return after < before * 1.9 ? [`html font size is fixed: it stays ${after}px when the browser's text size doubles, so no rem size on the page grows (use a % size on html)`] : [];
+}
+
 const scope = flags.scope || 'body';
 let total = 0;
 for (const setting of SETTINGS) {
   const { browser, page } = await openPage(positional[0], flags, setting.viewport);
-  const fixed = setting.name === '200% text' ? await page.evaluate(fixedSizeText, scope) : [];
+  const fixed = setting.name === '200% text' ? [...(await fixedRootSize(page)), ...(await page.evaluate(fixedSizeText, scope))] : [];
   if (setting.css) {
     await page.evaluate(css => {
       const roots = [document];

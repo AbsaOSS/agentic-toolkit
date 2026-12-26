@@ -194,6 +194,8 @@ Accessible name priority: visible text content → `aria-labelledby` → `aria-l
 - Use `rem`/`em`/`%` for font sizes, spacing, widths and line-heights that carry content. Avoid fixed `height` on
   text containers (use `min-height`). Fixed px widths on panels and inputs are a common cause of text cut off at
   200% (axe cannot see this; the text-size script can).
+- A px font size on `html` stops every rem size from following the browser's text-size setting. Change it to a
+  percentage that gives the same pixels (`16px` is `100%`, `10px` is `62.5%`).
 - Sizes that something else owns stay in px: a host page's panel, a third-party bar measured in px. Converted to
   rem, a calculation that subtracts them breaks as soon as the text size changes.
 - Images such as logos: either scale them with the text (rem) or keep them at px and say so in the report. Pick
